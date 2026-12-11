@@ -235,6 +235,48 @@
               "$ref": "#/components/schemas/FlightSegmentStop"
             },
             "description": "En-route (technical) stops inside this segment, in travel order. Omitted when stopCount is 0."
+          },
+          "departureAirportName": {
+            "type": "string",
+            "description": "Departure airport name from the provider. Usually omitted; use `originName`."
+          },
+          "arrivalAirportName": {
+            "type": "string",
+            "description": "Arrival airport name from the provider. Usually omitted; use `destinationName`."
+          },
+          "scheduleChange": {
+            "type": "object",
+            "description": "Present on a booked segment only when the airline substituted the flight (a schedule change reconciled during sync). Carries the previous flight and times so you can flag what changed. Omitted on search and verify.",
+            "properties": {
+              "previousCarrier": {
+                "type": "string",
+                "description": "Marketing carrier IATA code of the previously booked flight.",
+                "example": "LA"
+              },
+              "previousFlightNumber": {
+                "type": "string",
+                "description": "Marketing flight number of the previously booked flight.",
+                "example": "8089"
+              },
+              "previousDepartureTime": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Departure time of the previously booked flight (ISO 8601, local).",
+                "example": "2026-09-01T13:10:00"
+              },
+              "previousArrivalTime": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Arrival time of the previously booked flight (ISO 8601, local).",
+                "example": "2026-09-01T20:10:00"
+              },
+              "syncedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "UTC timestamp when the schedule change was reconciled.",
+                "example": "2026-08-11T09:26:26.983Z"
+              }
+            }
           }
         },
         "description": "A single flight segment (one flight number) within a journey. May contain en-route technical stops (see stopCount / stops)."
@@ -282,6 +324,137 @@
           "duration": {
             "iso8601": "PT50M",
             "minutes": 50
+          }
+        }
+      },
+      "FlightBookingLinksRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "segments",
+          "parameters"
+        ],
+        "description": "Body for POST /flights/booking-links. Only these fields are accepted. Send the selected rates flight reduced to airports, departure time, marketing carrier, and marketing flight number.",
+        "properties": {
+          "market": {
+            "type": "string",
+            "description": "Point of sale, 2-letter country code. Defaults to US.",
+            "example": "US"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/FlightBookingLinkPassengers"
+          },
+          "segments": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Exactly one OUTBOUND segment, and one INBOUND segment when the trip returns.",
+            "items": {
+              "$ref": "#/components/schemas/FlightBookingLinkSegment"
+            }
+          }
+        }
+      },
+      "FlightBookingLinkPassengers": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "adults"
+        ],
+        "description": "Passenger counts for the booking-link lookup.",
+        "properties": {
+          "adults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "example": 1,
+            "description": "Adult passengers"
+          },
+          "children": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 0,
+            "description": "Child passengers"
+          },
+          "infants": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 0,
+            "description": "Lap infants"
+          }
+        }
+      },
+      "FlightBookingLinkSegment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "direction",
+          "originCode",
+          "destinationCode",
+          "departureTime",
+          "carrier",
+          "flight"
+        ],
+        "description": "One flight for the booking-link lookup. Not a rates FlightSegment: logos, names, operating carrier, and stop fields are not part of this request.",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "INBOUND"
+            ],
+            "example": "OUTBOUND",
+            "description": "OUTBOUND or INBOUND"
+          },
+          "originCode": {
+            "type": "string",
+            "description": "Origin IATA airport code",
+            "example": "SFO"
+          },
+          "destinationCode": {
+            "type": "string",
+            "description": "Destination IATA airport code",
+            "example": "JFK"
+          },
+          "departureTime": {
+            "type": "string",
+            "description": "Local departure date and time, ISO 8601",
+            "example": "2026-12-13T16:05:00"
+          },
+          "carrier": {
+            "$ref": "#/components/schemas/FlightBookingLinkCarrier"
+          },
+          "flight": {
+            "$ref": "#/components/schemas/FlightBookingLinkFlight"
+          }
+        }
+      },
+      "FlightBookingLinkCarrier": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "marketingCode"
+        ],
+        "description": "Marketing carrier for a booking-link segment.",
+        "properties": {
+          "marketingCode": {
+            "type": "string",
+            "description": "Marketing airline IATA code",
+            "example": "AA"
+          }
+        }
+      },
+      "FlightBookingLinkFlight": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "marketingNumber"
+        ],
+        "description": "Marketing flight number for a booking-link segment.",
+        "properties": {
+          "marketingNumber": {
+            "type": "string",
+            "description": "Marketing flight number, without the carrier code",
+            "example": "148"
           }
         }
       },
@@ -430,7 +603,7 @@
           },
           "pricing": {
             "$ref": "#/components/schemas/FlightOfferPricing",
-            "description": "Pricing breakdown with FX conversion details"
+            "description": "Pricing breakdown in the search currency"
           },
           "fare": {
             "type": "object",
@@ -949,7 +1122,7 @@
           },
           "converted": {
             "type": "boolean",
-            "description": "True if FX currency conversion was applied"
+            "description": "True when the price was converted to the search currency"
           }
         },
         "description": "Pricing for an ancillary item (e.g. baggage)"
@@ -1092,11 +1265,11 @@
             "properties": {
               "display": {
                 "$ref": "#/components/schemas/FlightMoneyAmount",
-                "description": "Customer-facing fee amount after FX conversion. Equals the supplier penalty unless a `penalties` markup is configured in the partner's flight markup configuration (the rateSearch markup is not applied to penalties)."
+                "description": "Customer-facing fee amount in the search currency. Equals the supplier penalty unless a `penalties` markup is configured in the partner's flight markup configuration (the rateSearch markup is not applied to penalties)."
               },
               "converted": {
                 "type": "boolean",
-                "description": "True when FX conversion was applied"
+                "description": "True when the price was converted to the search currency"
               }
             }
           },
@@ -1254,7 +1427,7 @@
           },
           "converted": {
             "type": "boolean",
-            "description": "True if FX currency conversion was applied"
+            "description": "True when the price was converted to the search currency"
           }
         },
         "description": "Full offer pricing with per-passenger breakdown"
@@ -1273,13 +1446,13 @@
           },
           "converted": {
             "type": "boolean",
-            "description": "Whether FX currency conversion was applied"
+            "description": "True when the price was converted to the search currency"
           }
         }
       },
       "FlightChangesPricing": {
         "type": "object",
-        "description": "Pricing comparison between search and verification (provider ChangesPricing).",
+        "description": "Pricing comparison between search and verification.",
         "required": [
           "old",
           "new"
@@ -1351,7 +1524,58 @@
           "pricing": {
             "$ref": "#/components/schemas/FlightChangesPricing",
             "nullable": true,
-            "description": "Full pricing comparison (search vs verified); use instead of legacy currency/price scalars"
+            "description": "Price from the original search (`old`) and from the verified offer (`new`). Omitted when the provider returns no comparison."
+          }
+        }
+      },
+      "FlightBookingRequirements": {
+        "type": "object",
+        "description": "Passenger data the airline needs to book this offer. Use it to ask in your checkout for a travel document only when the offer needs it, and to stop passengers whose nationality the offer does not accept. `POST /flights/prebooks` refuses with a 400 a request that does not meet a requirement.",
+        "required": [
+          "document",
+          "nationality"
+        ],
+        "properties": {
+          "document": {
+            "type": "string",
+            "enum": [
+              "required",
+              "optional",
+              "unknown"
+            ],
+            "description": "Whether the airline needs a travel document for the passengers (`documentType`, `documentNumber`, `documentExpiry` and `documentIssueCountry` on `POST /flights/prebooks`). `required`: the booking is refused without it. `optional`: the airline does not need it. `unknown`: the supplier does not publish this rule, so the airline may still need a document.",
+            "example": "required"
+          },
+          "documentTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Document types the airline accepts, when it limits them. Omitted when it does not.",
+            "example": [
+              "passport"
+            ]
+          },
+          "nationality": {
+            "type": "string",
+            "enum": [
+              "required",
+              "optional",
+              "unknown"
+            ],
+            "description": "Whether the airline needs the nationality of the passengers. `required`: the airline needs it. `optional`: the airline does not need it. `unknown`: the supplier does not publish this rule. `passengers[].nationality` is a required field of `POST /flights/prebooks` for every offer, so this value needs no action in your checkout; use `nationalities` to know which passengers the offer accepts.",
+            "example": "optional"
+          },
+          "nationalities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Nationalities the airline accepts for this offer, as ISO 3166-1 alpha-2 codes, when it limits them. A passenger of another nationality cannot book this offer. Omitted when the airline does not limit them.",
+            "example": [
+              "IT",
+              "ES"
+            ]
           }
         }
       },
@@ -1375,6 +1599,10 @@
             "type": "boolean",
             "description": "Whether the supplier of this offer forwards `passengers[].loyaltyPrograms` (prebook) to the airline. `true`: frequent flyer numbers are sent with the booking, but the airline or fare may still not credit them. `false`: numbers are accepted and ignored. Omitted when unknown. Sending `loyaltyPrograms` never fails a booking."
           },
+          "bookingRequirements": {
+            "$ref": "#/components/schemas/FlightBookingRequirements",
+            "description": "Passenger data the airline needs to book this offer (travel document, nationality). Omitted when the supplier sends none."
+          },
           "pricing": {
             "$ref": "#/components/schemas/FlightFullOfferPricing",
             "description": "Offer pricing with original (provider) and display (customer) breakdown per provider FlattenedJourney"
@@ -1394,51 +1622,16 @@
               "included": {
                 "type": "array",
                 "items": {
-                  "type": "object",
-                  "properties": {
-                    "bagType": {
-                      "type": "string",
-                      "enum": [
-                        "cabin",
-                        "checked",
-                        "equipment"
-                      ],
-                      "description": "Type of bag: cabin (carry-on), checked, or equipment (sports equipment or musical instrument)"
-                    },
-                    "description": {
-                      "type": "string",
-                      "description": "Human-readable baggage allowance description"
-                    },
-                    "passengerType": {
-                      "type": "string",
-                      "enum": [
-                        "ADT",
-                        "CHD",
-                        "INF"
-                      ],
-                      "description": "Passenger type this allowance applies to (ADT, CHD, INF)"
-                    },
-                    "pieces": {
-                      "type": "integer",
-                      "nullable": true,
-                      "description": "Number of bag pieces allowed. Null when the provider states no piece limit (weight-only allowance); never means zero bags"
-                    },
-                    "pricing": {
-                      "$ref": "#/components/schemas/FlightItemPricing",
-                      "description": "Cost of this baggage allowance; amount 0 means included at no charge"
-                    },
-                    "unit": {
-                      "type": "string",
-                      "description": "Weight unit (e.g. kg)"
-                    },
-                    "weightKg": {
-                      "type": "number",
-                      "nullable": true,
-                      "description": "Maximum weight per bag in kg. Null when the provider states no weight limit"
-                    }
-                  }
+                  "$ref": "#/components/schemas/FlightBaggageItem"
                 },
-                "description": "List of included baggage allowances per passenger type"
+                "description": "Baggage included in the fare, per passenger type. Omitted when the provider reports none."
+              },
+              "paid": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FlightBaggageItem"
+                },
+                "description": "Baggage that can be bought for this offer, with its price in `pricing.display`. Omitted when the provider reports none."
               }
             }
           },
@@ -1488,6 +1681,14 @@
                 "description": "Number of infant passengers"
               }
             }
+          },
+          "seats": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlightSeats"
+              }
+            ],
+            "description": "Seat options for this offer. Omitted when the provider sends none."
           },
           "segments": {
             "type": "array",
@@ -1592,8 +1793,8 @@
           },
           "customTags": {
             "type": "object",
-            "description": "Optional bag of up to 5 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` (uppercase letters, digits, `-`, `_`). Values are arbitrary strings up to 255 characters. These labels are returned on booking responses and can be used to filter booking list endpoints via the `customTags=KEY:VALUE,KEY2:VALUE2` query parameter.",
-            "maxProperties": 5,
+            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` (uppercase letters, digits, `-`, `_`). Values are arbitrary strings up to 255 characters. These labels are returned on booking responses and can be used to filter booking list endpoints via the `customTags=KEY:VALUE,KEY2:VALUE2` query parameter.",
+            "maxProperties": 12,
             "additionalProperties": {
               "type": "string",
               "maxLength": 255
@@ -1603,9 +1804,15 @@
               "TIER": "GOLD"
             }
           },
+          "clientReference": {
+            "type": "string",
+            "description": "Your own reference for the booking, as sent in `clientReference` on `POST /flights/bookings`. Omitted when none was sent.",
+            "maxLength": 255,
+            "example": "e4d0f7cc-f900-4bd6-a996-251d3feac02a"
+          },
           "status": {
             "type": "string",
-            "description": "Booking status.",
+            "description": "Booking status.\n\n- `CREATED`: the booking has not been confirmed by the airline. This is the status of a booking whose `POST /flights/bookings` call returned an error before the booking was sent to the airline (for example a failed payment). It does not progress on its own: calling `POST /flights/bookings` again with the same `prebookId` retries it under the same `bookingId`.\n- `PENDING_CONFIRMATION`: the booking was sent to the airline and is waiting for the airline's confirmation. Confirmation is asynchronous and has no guaranteed completion time.\n- `CONFIRMED`: the airline confirmed the booking and the tickets are issued.\n- `CANCELLED`: the booking was cancelled and refunded in full.\n- `CANCELLED_WITH_CHARGES`: the booking was cancelled without a full refund: a cancellation fee was kept, or the refund is zero or not yet known.\n\n`GET /flights/bookings/{bookingId}` returns the up-to-date status of a booking made with `POST /flights/bookings`; `GET /flights/bookings` returns the status as last updated, which can lag behind it.",
             "enum": [
               "CREATED",
               "PENDING_CONFIRMATION",
@@ -1676,6 +1883,12 @@
           "paymentStatus": {
             "type": "string",
             "description": "Payment status: pending, completed, failed, not_required"
+          },
+          "paymentScheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the saved card will be charged for a booking made with `CREDIT_CARD_SCHEDULED` (UTC). Present while the booking is waiting for that charge; omitted once it is charged, when the booking is cancelled, and for every other payment method.",
+            "example": "2027-03-14T18:00:00Z"
           },
           "distributorCommission": {
             "type": "number",
@@ -1908,7 +2121,7 @@
                         "properties": {
                           "display": {
                             "type": "object",
-                            "description": "Customer-facing fee amount after FX conversion. Equals the supplier penalty unless a `penalties` markup is configured in the partner's flight markup configuration (the rateSearch markup is not applied to penalties).",
+                            "description": "Customer-facing fee amount in the search currency. Equals the supplier penalty unless a `penalties` markup is configured in the partner's flight markup configuration (the rateSearch markup is not applied to penalties).",
                             "properties": {
                               "amount": {
                                 "type": "number",
@@ -1922,7 +2135,7 @@
                           },
                           "converted": {
                             "type": "boolean",
-                            "description": "True when FX conversion was applied"
+                            "description": "True when the price was converted to the search currency"
                           }
                         }
                       },
@@ -1959,7 +2172,7 @@
                         "properties": {
                           "display": {
                             "type": "object",
-                            "description": "Customer-facing fee amount after FX conversion. Equals the supplier penalty unless a `penalties` markup is configured in the partner's flight markup configuration (the rateSearch markup is not applied to penalties).",
+                            "description": "Customer-facing fee amount in the search currency. Equals the supplier penalty unless a `penalties` markup is configured in the partner's flight markup configuration (the rateSearch markup is not applied to penalties).",
                             "properties": {
                               "amount": {
                                 "type": "number",
@@ -1973,7 +2186,7 @@
                           },
                           "converted": {
                             "type": "boolean",
-                            "description": "True when FX conversion was applied"
+                            "description": "True when the price was converted to the search currency"
                           }
                         }
                       },
@@ -2532,13 +2745,14 @@
               "CREDIT",
               "THIRD_PARTY",
               "CREDIT_CARD",
+              "CREDIT_CARD_SCHEDULED",
               "ACC_CREDIT_CARD"
             ],
-            "description": "`TRANSACTION_ID` after Stripe SDK confirmation. `CREDIT` when paying on a credit line (eligibility enforced server-side). `THIRD_PARTY` when the whitelabel/CMI gateway charged the customer and returned a signed JWT (`token`). `CREDIT_CARD` for direct card payment via the secure endpoint (`https://pci-book.liteapi.travel`) with the `billingInfo` object; contact the team to enable this on your API key. `ACC_CREDIT_CARD` to charge the card stored on your account (no card details in the request); requires a payment method saved on your account. In sandbox mode, `ACC_CREDIT_CARD` simulates the booking without getting charged."
+            "description": "`TRANSACTION_ID` after Stripe SDK confirmation. `CREDIT` when paying on a credit line (eligibility enforced server-side). `THIRD_PARTY` when the whitelabel/CMI gateway charged the customer and returned a signed JWT (`token`). `CREDIT_CARD` for direct card payment via the secure endpoint (`https://pci-book.liteapi.travel`) with the `billingInfo` object; contact the team to enable this on your API key. `CREDIT_CARD_SCHEDULED` for a card that is charged later: send the card in `billingInfo` via the secure endpoint exactly as for `CREDIT_CARD`; the booking is confirmed without charging or verifying the card, and the card is charged 24 hours before the first departure (see `paymentScheduledAt`). Available when the prebook lists it in `paymentTypes`; contact the team to enable this on your API key. `ACC_CREDIT_CARD` to charge the card stored on your account (no card details in the request); requires a payment method saved on your account. In sandbox mode, `ACC_CREDIT_CARD` simulates the booking without getting charged."
           },
           "transactionId": {
             "type": "string",
-            "description": "Stripe payment intent transaction id when using `TRANSACTION_ID`. Omit when using `CREDIT`, `THIRD_PARTY`, `CREDIT_CARD`, or `ACC_CREDIT_CARD`.",
+            "description": "Stripe payment intent transaction id when using `TRANSACTION_ID`. Omit when using `CREDIT`, `THIRD_PARTY`, `CREDIT_CARD`, `CREDIT_CARD_SCHEDULED`, or `ACC_CREDIT_CARD`.",
             "example": "tr_cts_t0LaZePPxdCM_Kyskafml"
           },
           "token": {
@@ -2547,7 +2761,7 @@
           },
           "billingInfo": {
             "type": "object",
-            "description": "Card details for the payment. Required when `method` is `CREDIT_CARD`. Accepts any credit or debit card, including virtual credit cards. Send card details via the secure payment endpoint (`https://pci-book.liteapi.travel`); card number and security code are tokenized before reaching LiteAPI.",
+            "description": "Card details for the payment. Required when `method` is `CREDIT_CARD` or `CREDIT_CARD_SCHEDULED`. Accepts any credit or debit card, including virtual credit cards. With `CREDIT_CARD_SCHEDULED` the card must not expire before the departure date. Send card details via the secure payment endpoint (`https://pci-book.liteapi.travel`); card number and security code are tokenized before reaching LiteAPI.",
             "required": [
               "creditCardNumber",
               "creditCardIdentifier",
@@ -2578,7 +2792,7 @@
             }
           }
         },
-        "description": "Payment for `POST /flights/bookings`: Stripe (`TRANSACTION_ID` + `transactionId`), credit line (`CREDIT`), whitelabel/CMI (`THIRD_PARTY` + `token`), direct card via the secure endpoint (`CREDIT_CARD` + `billingInfo`), or the card stored on your account (`ACC_CREDIT_CARD`)."
+        "description": "Payment for `POST /flights/bookings`: Stripe (`TRANSACTION_ID` + `transactionId`), credit line (`CREDIT`), whitelabel/CMI (`THIRD_PARTY` + `token`), direct card via the secure endpoint (`CREDIT_CARD` + `billingInfo`), the same card charged later (`CREDIT_CARD_SCHEDULED` + `billingInfo`), or the card stored on your account (`ACC_CREDIT_CARD`)."
       },
       "FlightBookingCreateRequest": {
         "title": "Create a flight booking",
@@ -2598,8 +2812,8 @@
           },
           "customTags": {
             "type": "object",
-            "description": "Optional bag of up to 5 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` (uppercase letters, digits, `-`, `_`). Values are arbitrary strings up to 255 characters.",
-            "maxProperties": 5,
+            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` (uppercase letters, digits, `-`, `_`). Values are arbitrary strings up to 255 characters.",
+            "maxProperties": 12,
             "additionalProperties": {
               "type": "string",
               "maxLength": 255
@@ -2608,6 +2822,12 @@
               "SOURCE": "EXAMPLE",
               "TIER": "GOLD"
             }
+          },
+          "clientReference": {
+            "type": "string",
+            "description": "Optional. Your own reference for the booking, for example the id of the trip or order in your system. Surrounding spaces are removed. It is stored with the booking and returned as `clientReference` on booking responses (`POST /flights/bookings`, `GET /flights/bookings/{bookingId}`, `GET /flights/bookings`) and on the `flight.book.pending.confirmation`, `flight.book.confirmed` and `flight.book.cancelled` webhooks. It does not have to be unique and is not used to deduplicate bookings. When a failed booking is retried with the same `prebookId`, a `clientReference` sent on the retry replaces the stored one.",
+            "maxLength": 255,
+            "example": "e4d0f7cc-f900-4bd6-a996-251d3feac02a"
           },
           "metadata": {
             "type": "object",
@@ -2965,7 +3185,7 @@
                         "properties": {
                           "display": {
                             "type": "object",
-                            "description": "Customer-facing fee amount after FX conversion. Equals the supplier penalty unless a `penalties` markup is configured in the partner's flight markup configuration (the rateSearch markup is not applied to penalties).",
+                            "description": "Customer-facing fee amount in the search currency. Equals the supplier penalty unless a `penalties` markup is configured in the partner's flight markup configuration (the rateSearch markup is not applied to penalties).",
                             "properties": {
                               "amount": {
                                 "type": "number",
@@ -2979,7 +3199,7 @@
                           },
                           "converted": {
                             "type": "boolean",
-                            "description": "True when FX conversion was applied"
+                            "description": "True when the price was converted to the search currency"
                           }
                         }
                       },
@@ -3016,7 +3236,7 @@
                         "properties": {
                           "display": {
                             "type": "object",
-                            "description": "Customer-facing fee amount after FX conversion. Equals the supplier penalty unless a `penalties` markup is configured in the partner's flight markup configuration (the rateSearch markup is not applied to penalties).",
+                            "description": "Customer-facing fee amount in the search currency. Equals the supplier penalty unless a `penalties` markup is configured in the partner's flight markup configuration (the rateSearch markup is not applied to penalties).",
                             "properties": {
                               "amount": {
                                 "type": "number",
@@ -3030,7 +3250,7 @@
                           },
                           "converted": {
                             "type": "boolean",
-                            "description": "True when FX conversion was applied"
+                            "description": "True when the price was converted to the search currency"
                           }
                         }
                       },
@@ -4027,6 +4247,221 @@
           }
         },
         "description": "Request body for marking a MANUAL extra-charge batch as paid"
+      },
+      "FlightVerifyOptions": {
+        "type": "object",
+        "description": "Optional verify modifiers forwarded to the flights provider when permitted on the account.",
+        "properties": {
+          "includeExternalOffers": {
+            "type": "boolean",
+            "description": "When true, verify also returns a market price comparison (booking links from other sellers) in `data[0].externalOffers`. Requires account enablement. Throttled per API key (default 15 RPM); when exceeded, verify still succeeds and `data[0].externalOffers` is `[]`.",
+            "example": true
+          },
+          "externalOffersMarket": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code for the Google Flights market (e.g. GB for United Kingdom).",
+            "example": "GB",
+            "pattern": "^[A-Z]{2}$"
+          }
+        }
+      },
+      "FlightExternalOffersBookingLink": {
+        "type": "object",
+        "description": "A provider offer from the Google Flights market comparison, shaped like an item of `POST /flights/booking-links` `data[]` (without `directions`). Empty fields are omitted.",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Open it with a form POST of `postData` (unlike `POST /flights/booking-links`, whose `url` is a direct airline link).",
+            "example": "https://www.google.com/travel/clk/f"
+          },
+          "postData": {
+            "type": "string",
+            "description": "Opaque form body to POST to `url` to open the seller offer (redact in logs).",
+            "example": "u=..."
+          },
+          "providerName": {
+            "type": "string",
+            "description": "Provider (airline or OTA) display name.",
+            "example": "British Airways"
+          },
+          "price": {
+            "type": "object",
+            "description": "Price published on Google Flights for all passengers. Not verified with the provider.",
+            "properties": {
+              "amount": {
+                "type": "number",
+                "description": "Total price for all passengers, in `currency`.",
+                "example": 106.0
+              },
+              "currency": {
+                "type": "string",
+                "description": "ISO 4217 currency.",
+                "example": "EUR"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "description": "Seller kind: `airline` (sells its own flights) or `agency` (OTA).",
+            "enum": [
+              "airline",
+              "agency"
+            ],
+            "example": "airline"
+          },
+          "conditions": {
+            "type": "object",
+            "description": "Fare rule highlights for this seller (e.g. `change`, `refund`, `seatSelection`, `priorityBoarding`, `notes`). Null and empty fields are omitted.",
+            "properties": {
+              "notes": {
+                "type": "array",
+                "description": "Fare rule notes as shown by the seller.",
+                "items": {
+                  "type": "string"
+                },
+                "example": [
+                  "No refunds"
+                ]
+              }
+            },
+            "additionalProperties": true
+          },
+          "fareName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Fare brand name when the seller is an airline.",
+            "example": "Basic"
+          },
+          "baggage": {
+            "type": "object",
+            "description": "Baggage allowance for this seller. Null fields are omitted.",
+            "properties": {
+              "carryOn": {
+                "type": "object",
+                "description": "Carry-on bag allowance as reported by the seller. Null fields are omitted.",
+                "properties": {
+                  "included": {
+                    "type": "boolean",
+                    "description": "True when the carry-on bag is included in the fare.",
+                    "example": true
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "description": "Number of carry-on bags.",
+                    "example": 1
+                  },
+                  "price": {
+                    "type": "number",
+                    "description": "Price per carry-on bag when not included, in the link's `price.currency`.",
+                    "example": 175
+                  },
+                  "priceMax": {
+                    "type": "number",
+                    "description": "Upper bound when the seller shows a price range, in the link's `price.currency`."
+                  },
+                  "weightKg": {
+                    "type": "number",
+                    "description": "Maximum weight per carry-on bag, in kilograms.",
+                    "example": 23
+                  }
+                }
+              },
+              "checked": {
+                "type": "object",
+                "description": "Checked bag allowance as reported by the seller. Null fields are omitted.",
+                "properties": {
+                  "included": {
+                    "type": "boolean",
+                    "description": "True when the checked bag is included in the fare.",
+                    "example": true
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "description": "Number of checked bags.",
+                    "example": 1
+                  },
+                  "price": {
+                    "type": "number",
+                    "description": "Price per checked bag when not included, in the link's `price.currency`.",
+                    "example": 175
+                  },
+                  "priceMax": {
+                    "type": "number",
+                    "description": "Upper bound when the seller shows a price range, in the link's `price.currency`."
+                  },
+                  "weightKg": {
+                    "type": "number",
+                    "description": "Maximum weight per checked bag, in kilograms.",
+                    "example": 23
+                  }
+                }
+              },
+              "notes": {
+                "type": "array",
+                "description": "Baggage notes as shown by the seller.",
+                "items": {
+                  "type": "string"
+                },
+                "example": [
+                  "1 free carry-on",
+                  "1st checked bag: 175"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "FlightSeatOption": {
+        "type": "object",
+        "description": "Seat selection feature for this offer.",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Human-readable description of the seat feature.",
+            "example": "Seat selection available for purchase"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "included",
+              "chargeable",
+              "not-offered"
+            ],
+            "description": "Whether this seat feature is free (`included`), paid (`chargeable`), or not available (`not-offered`).",
+            "example": "chargeable"
+          },
+          "pricing": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlightItemPricing"
+              }
+            ],
+            "description": "Starting price of this seat feature when chargeable, with the partner markup applied. 0 when some seats are free and others are paid. Omitted when the provider sends no price."
+          }
+        }
+      },
+      "FlightSeats": {
+        "type": "object",
+        "description": "Seat options for this offer. Each option is omitted when the provider does not report it.",
+        "properties": {
+          "extraRoom": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlightSeatOption"
+              }
+            ],
+            "description": "Extra legroom seat availability."
+          },
+          "seatReservation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlightSeatOption"
+              }
+            ],
+            "description": "Standard seat selection availability."
+          }
+        }
       }
     }
   },
@@ -4404,7 +4839,7 @@
           "Flight Search"
         ],
         "summary": "Search for flights (legs-based itinerary)",
-        "description": "## Overview\n\nSearch for available flights with real-time pricing from multiple providers. The itinerary **must** be sent as a non-empty `legs` array. Each leg follows the provider **SearchLeg** shape: required `origin`, `destination`, and `date` (YYYY-MM-DD); optional `direction` (`OUTBOUND` or `INBOUND`); optional per-leg `filters` that override global `filters` for that leg only.\n\n**Not supported:** top-level `origin`, `destination`, `departureDate`, or `returnDate` — use `legs` only.\n\n## When to Use\n\n- **Listings** — live prices for search results UI\n- **One-way, round-trip, or multi-city** — one leg per segment, in order\n- **Filtering** — cabin class, stops, price, refundability, times (globally or per leg)\n- **Streaming** — incremental provider results over SSE\n\n## What You Get\n\n- Offers from multiple providers\n- Itineraries with segments, layovers, and durations\n- Price breakdown (fares, taxes, fees) and baggage hints\n\n## Key Features\n\n- Multi-provider aggregation in one request\n- **SSE:** send header `Accept: text/event-stream` on `POST /flights/rates`, or `POST /flights/rates/stream` with the same JSON body\n- Global `filters`, `sort`\n\n## Quick Start\n\n**Required:** `legs` (at least one object with `origin`, `destination`, `date`), `adults` (≥ 1), `currency`\n\n**Date limit:** each leg `date` must not be more than 11 months from today.\n\n**Round-trip:** two legs (e.g. outbound then return with `direction` `OUTBOUND` / `INBOUND`). **One-way:** one leg.",
+        "description": "## Overview\n\nSearch for available flights with real-time pricing from multiple providers. The itinerary **must** be sent as a non-empty `legs` array. Each leg follows the provider **SearchLeg** shape: required `origin`, `destination`, and `date` (YYYY-MM-DD); optional `direction` (`OUTBOUND` or `INBOUND`); optional per-leg `filters` that override global `filters` for that leg only.\n\n**Not supported:** top-level `origin`, `destination`, `departureDate`, or `returnDate` \u2014 use `legs` only.\n\n## When to Use\n\n- **Listings** \u2014 live prices for search results UI\n- **One-way, round-trip, or multi-city** \u2014 one leg per segment, in order\n- **Filtering** \u2014 cabin class, stops, price, refundability, times (globally or per leg)\n- **Streaming** \u2014 incremental provider results over SSE\n\n## What You Get\n\n- Offers from multiple providers\n- Itineraries with segments, layovers, and durations\n- Price breakdown (fares, taxes, fees) and baggage hints\n\n## Key Features\n\n- Multi-provider aggregation in one request\n- **SSE:** send header `Accept: text/event-stream` on `POST /flights/rates`, or `POST /flights/rates/stream` with the same JSON body\n- Global `filters`, `sort`\n\n## Quick Start\n\n**Required:** `legs` (at least one object with `origin`, `destination`, `date`), `adults` (\u2265 1), `currency`\n\n**Date availability:** if any leg date is in the past (allowing for departure-airport time zones) or more than 11 months from today, the search returns HTTP 200 with `data[0].journeys: []`, without querying the provider. SSE returns an empty `rates-complete` event. Malformed dates and other invalid fields still return HTTP 400.\n\n**Provider availability:** provider HTTP 5xx responses, request/read timeouts and upstream connection resets return HTTP 200 with `data[0].journeys: []`. SSE ends with an empty `rates-complete` event, including when earlier chunks were already sent; this final event replaces the partial results. Failures remain logged internally. Provider input/authentication errors and unrelated internal errors retain their error responses.\n\n**Round-trip:** two legs (e.g. outbound then return with `direction` `OUTBOUND` / `INBOUND`). **One-way:** one leg.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -4443,7 +4878,7 @@
                         "date": {
                           "type": "string",
                           "format": "date",
-                          "description": "Departure date for this leg (YYYY-MM-DD). Must not be more than 11 months from today.",
+                          "description": "Departure date for this leg (YYYY-MM-DD). Past dates or dates more than 11 months from today return HTTP 200 with no offers.",
                           "example": "2026-07-01"
                         },
                         "direction": {
@@ -5018,7 +5453,7 @@
         },
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Successful response, including an empty journeys array when the provider times out, resets the connection or returns HTTP 5xx",
             "content": {
               "application/json": {
                 "schema": {
@@ -5381,79 +5816,55 @@
               }
             }
           },
-          "502": {
-            "description": "Provider error",
+          "429": {
+            "description": "Too many search requests for this API key. The `X-RateLimit-*` headers describe the search limit that was reached; wait `Retry-After` seconds before the next search.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Searches allowed per window for this API key on this endpoint",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Searches left in the current window",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time (seconds) when the current window ends",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before the next search",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
                 },
-                "examples": {
-                  "providerAuthFailedConnection": {
-                    "summary": "Provider auth failed: connection",
-                    "value": {
-                      "error": {
-                        "code": 51001,
-                        "description": "Provider authentication failed due to connection failure",
-                        "message": "provider authentication failed: connection failed",
-                        "key": "bodyRequest"
-                      }
-                    }
-                  },
-                  "providerAuthFailedRoutingClosed": {
-                    "summary": "Provider auth failed: routing closed",
-                    "value": {
-                      "error": {
-                        "code": 51005,
-                        "description": "Provider authentication failed: routing is closed",
-                        "message": "provider auth failed: routing closed",
-                        "key": "bodyRequest"
-                      }
-                    }
-                  },
-                  "providerErrorRoutingClosed": {
-                    "summary": "Provider error: routing closed",
-                    "value": {
-                      "error": {
-                        "code": 51006,
-                        "description": "Provider returned an error: routing is closed",
-                        "message": "provider error: routing closed",
-                        "key": "bodyRequest"
-                      }
-                    }
+                "example": {
+                  "error": {
+                    "code": 4290,
+                    "description": "Too many requests, please try again later",
+                    "message": "You have exceeded the allowed request limit"
                   }
                 }
               }
             }
           },
-          "503": {
-            "description": "Service unavailable",
+          "500": {
+            "description": "Unexpected internal error unrelated to the provider availability fallback",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
-                },
-                "examples": {
-                  "providerDisabled": {
-                    "summary": "Provider disabled",
-                    "value": {
-                      "error": {
-                        "code": 51003,
-                        "description": "The search provider is currently disabled",
-                        "message": "search provider disabled"
-                      }
-                    }
-                  },
-                  "serviceUnavailable": {
-                    "summary": "Service unavailable",
-                    "value": {
-                      "error": {
-                        "code": 51004,
-                        "description": "The search service is temporarily unavailable",
-                        "message": "search service unavailable"
-                      }
-                    }
-                  }
                 }
               }
             }
@@ -5468,7 +5879,7 @@
         ],
         "operationId": "searchFlightsMatrix",
         "summary": "Flexible-date price matrix (one-way or round-trip)",
-        "description": "## Overview\n\nSearch the cheapest fare for each departure (and, on round-trips, return) date combination across a grid of nearby dates \u2014 `\u00b1flexDays` around the dates in your request. Accepts the same `legs`-based body as `POST /flights/rates` plus optional `flexDays` (1\u20133, default 3).\n\n**Supported:** one-way (1 leg) or round-trip (2 legs) only. Multi-city (3+ legs) is not supported.\n\n**Date limit:** each leg `date` must not be more than 11 months from today (same as `POST /flights/rates`).\n\n**Not supported:** top-level `origin`, `destination`, `departureDate`, or `returnDate` \u2014 use `legs` only.\n\n## Access\n\nRequires Flights API access and matrix enablement on your account. Matrix search is not enabled by default \u2014 contact the LiteAPI support team to request access.\n\n## When to Use\n\n- **Flexible-date calendars** \u2014 price heatmap when the traveller can shift dates\n- **Cheap-date discovery** \u2014 find the lowest fare in a \u00b1N day window before a full `/flights/rates` search\n- **Round-trip date pairing** \u2014 compare outbound \u00d7 return combinations on one grid\n- **Progressive UI** \u2014 stream cells over SSE as each underlying search completes\n\n## What You Get\n\n- **`cells`** \u2014 one entry per valid date combination, sorted by `(outboundOffset, returnOffset)`\n- **`cheapest`** \u2014 globally lowest-priced cell (null when nothing was priced)\n- **`currency`** \u2014 currency of the global cheapest cell\n- **`baseOutboundDate`** / **`baseReturnDate`** \u2014 the originally requested dates\n- **`flexDays`**, **`roundTrip`** \u2014 grid metadata\n- Per-cell **`price`**, **`currency`**, date offsets, and whether the underlying search was **`cached`** or **`success`**\n- **Margined prices** \u2014 cell `price`, `cheapest`, and `currency` include the authenticated user's rate-search margin (same as `/flights/rates`)\n\n## Key Features\n\n- Probes `\u00b1flexDays` (1\u20133) around requested departure and return dates\n- Each underlying date pair uses normal provider caching \u2014 a later `POST /flights/rates` for a matrix date is served from warm cache\n- **SSE:** send header `Accept: text/event-stream` for incremental events: `matrix-start` (grid skeleton), `matrix-chunk` (one priced cell), `matrix-complete` (full sorted grid + cheapest)\n- Same global `filters`, `sort`, and `options` as `/flights/rates` where applicable\n\n## Quick Start\n\n**Required:** `legs` (1 leg for one-way or 2 for round-trip, each with `origin`, `destination`, `date`), `adults` (\u2265 1), `currency`\n\n**Optional:** `flexDays` (1\u20133, default 3), `country`, passenger counts, `filters`, `sort`\n\n**Round-trip:** two legs \u2014 outbound then return with optional `direction` `OUTBOUND` / `INBOUND`. **One-way:** one leg.\n\nAfter choosing a date pair from the matrix, call `POST /flights/rates` with `legs` set to those dates for full offer details.",
+        "description": "## Overview\n\nSearch the cheapest fare for each departure (and, on round-trips, return) date combination across a grid of nearby dates \u2014 `\u00b1flexDays` around the dates in your request. Accepts the same `legs`-based body as `POST /flights/rates` plus optional `flexDays` (1\u20133, default 3).\n\n**Supported:** one-way (1 leg) or round-trip (2 legs) only. Multi-city (3+ legs) is not supported.\n\n**Date limit:** each leg `date` must not be more than 11 months from today. Matrix search rejects out-of-range dates with HTTP 400.\n\n**Not supported:** top-level `origin`, `destination`, `departureDate`, or `returnDate` \u2014 use `legs` only.\n\n## Access\n\nRequires Flights API access and matrix enablement on your account. Matrix search is not enabled by default \u2014 contact the LiteAPI support team to request access.\n\n## When to Use\n\n- **Flexible-date calendars** \u2014 price heatmap when the traveller can shift dates\n- **Cheap-date discovery** \u2014 find the lowest fare in a \u00b1N day window before a full `/flights/rates` search\n- **Round-trip date pairing** \u2014 compare outbound \u00d7 return combinations on one grid\n- **Progressive UI** \u2014 stream cells over SSE as each underlying search completes\n\n## What You Get\n\n- **`cells`** \u2014 one entry per valid date combination, sorted by `(outboundOffset, returnOffset)`\n- **`cheapest`** \u2014 globally lowest-priced cell (null when nothing was priced)\n- **`currency`** \u2014 currency of the global cheapest cell\n- **`baseOutboundDate`** / **`baseReturnDate`** \u2014 the originally requested dates\n- **`flexDays`**, **`roundTrip`** \u2014 grid metadata\n- Per-cell **`price`**, **`currency`**, date offsets, and whether the underlying search was **`cached`** or **`success`**\n- **Margined prices** \u2014 cell `price`, `cheapest`, and `currency` include the authenticated user's rate-search margin (same as `/flights/rates`)\n\n## Key Features\n\n- Probes `\u00b1flexDays` (1\u20133) around requested departure and return dates\n- Each underlying date pair uses normal provider caching \u2014 a later `POST /flights/rates` for a matrix date is served from warm cache\n- **SSE:** send header `Accept: text/event-stream` for incremental events: `matrix-start` (grid skeleton), `matrix-chunk` (one priced cell), `matrix-complete` (full sorted grid + cheapest)\n- Same global `filters`, `sort`, and `options` as `/flights/rates` where applicable\n\n## Quick Start\n\n**Required:** `legs` (1 leg for one-way or 2 for round-trip, each with `origin`, `destination`, `date`), `adults` (\u2265 1), `currency`\n\n**Optional:** `flexDays` (1\u20133, default 3), `country`, passenger counts, `filters`, `sort`\n\n**Round-trip:** two legs \u2014 outbound then return with optional `direction` `OUTBOUND` / `INBOUND`. **One-way:** one leg.\n\nAfter choosing a date pair from the matrix, call `POST /flights/rates` with `legs` set to those dates for full offer details.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5785,6 +6196,49 @@
               }
             }
           },
+          "429": {
+            "description": "Too many search requests for this API key. The `X-RateLimit-*` headers describe the search limit that was reached; wait `Retry-After` seconds before the next search.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "Searches allowed per window for this API key on this endpoint",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Searches left in the current window",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Unix time (seconds) when the current window ends",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before the next search",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": 4290,
+                    "description": "Too many requests, please try again later",
+                    "message": "You have exceeded the allowed request limit"
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "Internal server error",
             "content": {
@@ -5808,7 +6262,9 @@
     "/flights/booking-links": {
       "post": {
         "operationId": "getFlightBookingLinks",
-        "tags": ["Flight Search"],
+        "tags": [
+          "Flight Search"
+        ],
         "summary": "Airline website links for a selected flight",
         "description": "Returns URLs on the airline website for a flight from a rates result, so the traveller can finish there. This does not book, verify, or charge. The airline price replaces the rates offer, and more than one fare brand may be returned. Connections are not supported: send one OUTBOUND segment and, for a round trip, one INBOUND segment.",
         "requestBody": {
@@ -5816,42 +6272,27 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "required": ["segments", "parameters"],
-                "properties": {
-                  "segments": {
-                    "type": "array",
-                    "minItems": 1,
-                    "description": "Rates journey segments. Exactly one OUTBOUND, and one INBOUND when the trip returns.",
-                    "items": {"$ref": "#/components/schemas/FlightSegment"}
-                  },
-                  "parameters": {
-                    "type": "object",
-                    "required": ["adults"],
-                    "properties": {
-                      "adults": {"type": "integer", "minimum": 1, "maximum": 9, "example": 1, "description": "Adult passengers"},
-                      "children": {"type": "integer", "minimum": 0, "example": 0, "description": "Child passengers"},
-                      "infants": {"type": "integer", "minimum": 0, "example": 0, "description": "Lap infants"}
-                    }
-                  },
-                  "market": {
-                    "type": "string",
-                    "description": "Point of sale, 2-letter country code. Defaults to US.",
-                    "example": "US"
-                  }
-                }
+                "$ref": "#/components/schemas/FlightBookingLinksRequest"
               },
               "example": {
                 "market": "US",
-                "parameters": {"adults": 1, "children": 0, "infants": 0},
+                "parameters": {
+                  "adults": 1,
+                  "children": 0,
+                  "infants": 0
+                },
                 "segments": [
                   {
                     "direction": "OUTBOUND",
                     "originCode": "SFO",
                     "destinationCode": "JFK",
                     "departureTime": "2026-12-13T16:05:00",
-                    "carrier": {"marketingCode": "AA", "marketingName": "American"},
-                    "flight": {"marketingNumber": "148", "operatingNumber": "148"}
+                    "carrier": {
+                      "marketingCode": "AA"
+                    },
+                    "flight": {
+                      "marketingNumber": "148"
+                    }
                   }
                 ]
               }
@@ -5865,25 +6306,66 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data"],
+                  "required": [
+                    "data"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["url", "providerName", "price"],
+                        "required": [
+                          "url",
+                          "providerName",
+                          "price"
+                        ],
                         "properties": {
-                          "url": {"type": "string", "format": "uri", "description": "Opaque airline website URL. Do not cache or rewrite it."},
-                          "providerName": {"type": "string", "example": "American"},
-                          "fareName": {"type": "string", "example": "Basic Economy"},
-                          "directions": {"type": "array", "items": {"type": "string", "enum": ["OUTBOUND", "INBOUND"]}, "example": ["OUTBOUND"]},
+                          "url": {
+                            "type": "string",
+                            "format": "uri",
+                            "description": "Opaque airline website URL. Do not cache or rewrite it."
+                          },
+                          "providerName": {
+                            "type": "string",
+                            "example": "American"
+                          },
+                          "fareName": {
+                            "type": "string",
+                            "example": "Basic Economy"
+                          },
+                          "directions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "OUTBOUND",
+                                "INBOUND"
+                              ]
+                            },
+                            "example": [
+                              "OUTBOUND"
+                            ]
+                          },
                           "price": {
                             "type": "object",
-                            "required": ["amount", "currency", "status"],
+                            "required": [
+                              "amount",
+                              "currency",
+                              "status"
+                            ],
                             "properties": {
-                              "amount": {"type": "number", "example": 184},
-                              "currency": {"type": "string", "example": "USD"},
-                              "status": {"type": "string", "example": "verified"}
+                              "amount": {
+                                "type": "number",
+                                "example": 184
+                              },
+                              "currency": {
+                                "type": "string",
+                                "example": "USD"
+                              },
+                              "status": {
+                                "type": "string",
+                                "example": "verified"
+                              }
                             }
                           }
                         }
@@ -5894,12 +6376,66 @@
               }
             }
           },
-          "400": {"description": "Invalid journey or rejected lookup", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-          "401": {"description": "Authentication required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-          "402": {"description": "Booking-link account has no remaining requests", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-          "429": {"description": "Rate limit exceeded", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-          "500": {"description": "Booking links are not configured", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-          "502": {"description": "Booking-link provider unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+          "400": {
+            "description": "Invalid journey or rejected lookup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Booking-link account has no remaining requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Booking links are not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Booking-link provider unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -5909,7 +6445,7 @@
           "Flight Search"
         ],
         "summary": "Verify flight offer",
-        "description": "## Overview\n\nConfirm a flight offer is still available and retrieve the latest pricing before proceeding to booking. Always verify before prebooking to avoid price discrepancies.\n\n## When to Use\n\n- **Pre-booking validation** - Confirm offer availability after user selects a flight\n- **Price confirmation** - Show users the guaranteed price before they enter payment details\n- **Fare rule retrieval** - Get the latest cancellation and change policies\n\n## What You Get\n\n- **Verified pricing** with up-to-date fare breakdown\n- **`changes`** (when present) \u2014 cabin/fare flags, human-readable `messages`, and **`pricing`** (`old` / `new` full OfferPricing) instead of deprecated scalar currency/prices\n- **Journey `pricing`** \u2014 `original` (provider/PCC) and `display` (customer) price breakdown per provider FlattenedJourney\n- **Fare family details** including name and included amenities\n- **Baggage policy** for each passenger type and segment\n- **Booking terms** including cancellation and change fee rules\n\n## Key Features\n\n- **Real-time price check**: Confirms current availability and price with the provider\n- **Updated baggage info**: Returns the latest baggage allowances at time of verification\n- **Fare rules**: Includes cancellation and change fee policies before commitment\n\n## Quick Start\n\nProvide the `offerId` from `/flights/rates` search results. Use the verified offer data to populate a booking summary page before proceeding to `/flights/prebooks`.",
+        "description": "## Overview\n\nConfirm a flight offer is still available and retrieve the latest pricing before proceeding to booking. Always verify before prebooking to avoid price discrepancies.\n\n## When to Use\n\n- **Pre-booking validation** - Confirm offer availability after user selects a flight\n- **Price confirmation** - Show users the guaranteed price before they enter payment details\n- **Fare rule retrieval** - Get the latest cancellation and change policies\n\n## What You Get\n\n- **Verified pricing** with up-to-date fare breakdown\n- **`changes`** (when present) \u2014 cabin/fare flags, human-readable `messages`, and **`pricing`** (`old` / `new` full OfferPricing) instead of deprecated scalar currency/prices\n- **Journey `pricing`** \u2014 `original` (provider/PCC) and `display` (customer) price breakdown per provider FlattenedJourney\n- **Fare family details** including name and included amenities\n- **Baggage policy** for each passenger type and segment\n- **Booking terms** including cancellation and change fee rules\n- **Booking requirements** - `journey.bookingRequirements` tells whether the airline needs a travel document and which nationalities it accepts, so your checkout asks only for what the offer needs\n\n## Key Features\n\n- **Real-time price check**: Confirms current availability and price with the provider\n- **Updated baggage info**: Returns the latest baggage allowances at time of verification\n- **Fare rules**: Includes cancellation and change fee policies before commitment\n\n\n\n## External Offers\n\nOptional **market price comparison** on the same itinerary. Set `options.includeExternalOffers` to `true` and, if needed, `options.externalOffersMarket` (2-letter country code). The feature must be **enabled for your account** \u2014 contact support if verify rejects the option.\n\nWhen enabled, `data[0].externalOffers` is an array of booking links when the comparison is ready, and `[]` otherwise \u2014 including while the check is still running, when you exceed the default limit of **15 requests per minute per API key** (verify still returns **200**; no new comparison is started), after a transient failure, or when the trip cannot be compared.\n\n## Quick Start\n\nProvide the `offerId` from `/flights/rates` search results. Use the verified offer data to populate a booking summary page before proceeding to `/flights/prebooks`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5928,11 +6464,19 @@
                     "type": "string",
                     "description": "Optional journey session id. Send your own to group the calls of one journey: up to 64 visible ASCII characters without spaces (a value outside these limits is ignored, the call still succeeds). When omitted on rates, LiteAPI creates one and returns it. Every offer remembers the session of its search, so verify and prebook continue it when you do not resend it; on book, an omitted value inherits the session of the prebook.",
                     "example": "session_01986070f5fbw6buvRsCtgSB9p4jSatL2DQtYVP2"
+                  },
+                  "options": {
+                    "$ref": "#/components/schemas/FlightVerifyOptions",
+                    "description": "Optional verify modifiers (external offers, etc.)."
                   }
                 }
               },
               "example": {
-                "offerId": "h6NwaWTZJDAxOWQwNjIwLWQzMDItNzBiYS04OGUxLTdlMTdkMzYyZDQ0MKJ0cMtAkdkUeuFHrqJtdcsAAAAAAAAAAKNjdXKjVVNEo3VpZM0CeaJkZKoyMDI2LTA3LTAxonJkqjIwMjYtMDgtMDI="
+                "offerId": "01a1e920-92f0-7743-a26e-7baf134f0a7e",
+                "options": {
+                  "includeExternalOffers": true,
+                  "externalOffersMarket": "GB"
+                }
               }
             }
           },
@@ -5969,6 +6513,13 @@
                             "type": "string",
                             "description": "Optional journey session id. Send your own to group the calls of one journey: up to 64 visible ASCII characters without spaces (a value outside these limits is ignored, the call still succeeds). When omitted on rates, LiteAPI creates one and returns it. Every offer remembers the session of its search, so verify and prebook continue it when you do not resend it; on book, an omitted value inherits the session of the prebook.",
                             "example": "session_01986070f5fbw6buvRsCtgSB9p4jSatL2DQtYVP2"
+                          },
+                          "externalOffers": {
+                            "type": "array",
+                            "description": "Market price comparison when `options.includeExternalOffers` was true on the request. Array of booking links when the check is ready; otherwise `[]`. Empty fields on each link are omitted.",
+                            "items": {
+                              "$ref": "#/components/schemas/FlightExternalOffersBookingLink"
+                            }
                           }
                         }
                       },
@@ -5976,271 +6527,467 @@
                     }
                   }
                 },
-                "example": {
-                  "data": [
-                    {
-                      "journey": {
-                        "journeyKey": "26b2fa3085dc22b2",
-                        "expiration": "2026-03-19T13:15:09.485Z",
-                        "timestamp": "2026-03-19T12:45:07.715Z",
-                        "loyaltyProgramsSupported": true,
-                        "pricing": {
-                          "display": {
-                            "total": 1423.42,
-                            "currency": "USD",
-                            "base": 1127.92,
-                            "fees": 0,
-                            "taxes": 295.5,
-                            "perPassenger": {
-                              "adult": {
-                                "base": 1127.92,
-                                "currency": "USD",
-                                "fees": 0,
-                                "taxes": 295.5,
-                                "total": 1423.42
-                              },
-                              "child": {
-                                "base": 0,
-                                "currency": "USD",
-                                "fees": 0,
-                                "taxes": 0,
-                                "total": 0
-                              },
-                              "infant": {
-                                "base": 0,
-                                "currency": "USD",
-                                "fees": 0,
-                                "taxes": 0,
-                                "total": 0
-                              }
-                            }
-                          },
-                          "converted": true
-                        },
-                        "baggage": {
-                          "hasCarryOnBag": true,
-                          "hasCheckedBag": true,
-                          "included": [
-                            {
-                              "bagType": "checked",
-                              "description": "",
-                              "passengerType": "ADT",
-                              "pieces": 1,
-                              "pricing": {
-                                "display": {
-                                  "amount": 0,
-                                  "currency": "EUR"
-                                },
-                                "converted": false
-                              },
-                              "weightKg": 23
+                "examples": {
+                  "verifyStandard": {
+                    "summary": "Verify",
+                    "value": {
+                      "data": [
+                        {
+                          "journey": {
+                            "journeyKey": "26b2fa3085dc22b2",
+                            "expiration": "2026-03-19T13:15:09.485Z",
+                            "timestamp": "2026-03-19T12:45:07.715Z",
+                            "loyaltyProgramsSupported": true,
+                            "bookingRequirements": {
+                              "document": "required",
+                              "documentTypes": [
+                                "passport"
+                              ],
+                              "nationality": "optional"
                             },
-                            {
-                              "bagType": "cabin",
-                              "description": "Cabin bag",
-                              "passengerType": "ADT",
-                              "pieces": 1,
-                              "pricing": {
-                                "display": {
-                                  "amount": 0,
-                                  "currency": "EUR"
-                                },
-                                "converted": false
-                              },
-                              "unit": "kg",
-                              "weightKg": 8
-                            }
-                          ]
-                        },
-                        "fare": {
-                          "family": "Economy",
-                          "mixedCabin": false,
-                          "mixedFareFamily": false,
-                          "seatsRemaining": 9
-                        },
-                        "passengers": {
-                          "adults": 1,
-                          "children": 0,
-                          "infants": 0
-                        },
-                        "segments": [
-                          {
-                            "segmentKey": "096fada4",
-                            "stopCount": 0,
-                            "originCode": "JFK",
-                            "originName": "John F. Kennedy International Airport",
-                            "destinationCode": "FRA",
-                            "destinationName": "Frankfurt Main Airport",
-                            "departureTime": "2026-07-01T16:25:00",
-                            "arrivalTime": "2026-07-02T06:10:00",
-                            "direction": "OUTBOUND",
-                            "duration": {
-                              "iso8601": "PT7H45M",
-                              "minutes": 465
-                            },
-                            "flight": {
-                              "marketingNumber": "2017",
-                              "operatingNumber": "2017"
-                            },
-                            "carrier": {
-                              "marketingCode": "DE",
-                              "marketingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
-                              "marketingName": "Condor Flugdienst",
-                              "operatingCode": "DE",
-                              "operatingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
-                              "operatingName": "Condor Flugdienst"
-                            }
-                          },
-                          {
-                            "segmentKey": "8528a309",
-                            "stopCount": 0,
-                            "originCode": "FRA",
-                            "originName": "Frankfurt Main Airport",
-                            "destinationCode": "CDG",
-                            "destinationName": "Charles de Gaulle International Airport",
-                            "departureTime": "2026-07-02T08:55:00",
-                            "arrivalTime": "2026-07-02T10:15:00",
-                            "direction": "OUTBOUND",
-                            "duration": {
-                              "iso8601": "PT1H20M",
-                              "minutes": 80
-                            },
-                            "flight": {
-                              "marketingNumber": "4265",
-                              "operatingNumber": "4265"
-                            },
-                            "carrier": {
-                              "marketingCode": "DE",
-                              "marketingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
-                              "marketingName": "Condor Flugdienst",
-                              "operatingCode": "DE",
-                              "operatingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
-                              "operatingName": "Condor Flugdienst"
-                            }
-                          },
-                          {
-                            "segmentKey": "f15d5c4e",
-                            "stopCount": 0,
-                            "originCode": "CDG",
-                            "originName": "Charles de Gaulle International Airport",
-                            "destinationCode": "FRA",
-                            "destinationName": "Frankfurt Main Airport",
-                            "departureTime": "2026-08-02T08:25:00",
-                            "arrivalTime": "2026-08-02T09:55:00",
-                            "direction": "INBOUND",
-                            "duration": {
-                              "iso8601": "PT1H30M",
-                              "minutes": 90
-                            },
-                            "flight": {
-                              "marketingNumber": "4292",
-                              "operatingNumber": "4292"
-                            },
-                            "carrier": {
-                              "marketingCode": "DE",
-                              "marketingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
-                              "marketingName": "Condor Flugdienst",
-                              "operatingCode": "DE",
-                              "operatingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
-                              "operatingName": "Condor Flugdienst"
-                            }
-                          },
-                          {
-                            "segmentKey": "af5b7649",
-                            "stopCount": 0,
-                            "originCode": "FRA",
-                            "originName": "Frankfurt Main Airport",
-                            "destinationCode": "JFK",
-                            "destinationName": "John F. Kennedy International Airport",
-                            "departureTime": "2026-08-02T11:40:00",
-                            "arrivalTime": "2026-08-02T14:25:00",
-                            "direction": "INBOUND",
-                            "duration": {
-                              "iso8601": "PT8H45M",
-                              "minutes": 525
-                            },
-                            "flight": {
-                              "marketingNumber": "2016",
-                              "operatingNumber": "2016"
-                            },
-                            "carrier": {
-                              "marketingCode": "DE",
-                              "marketingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
-                              "marketingName": "Condor Flugdienst",
-                              "operatingCode": "DE",
-                              "operatingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
-                              "operatingName": "Condor Flugdienst"
-                            }
-                          }
-                        ],
-                        "segmentFares": [
-                          {
-                            "segmentKey": "096fada4",
-                            "bookingCode": "U",
-                            "cabin": "Economy",
-                            "fareBasisCode": "URA1",
-                            "fareFamily": "Economy",
-                            "seatsRemaining": 9
-                          },
-                          {
-                            "segmentKey": "8528a309",
-                            "bookingCode": "W",
-                            "cabin": "Economy",
-                            "fareBasisCode": "URA1",
-                            "fareFamily": "Economy",
-                            "seatsRemaining": 9
-                          },
-                          {
-                            "segmentKey": "f15d5c4e",
-                            "bookingCode": "W",
-                            "cabin": "Economy",
-                            "fareBasisCode": "KRA1",
-                            "fareFamily": "Economy",
-                            "seatsRemaining": 9
-                          },
-                          {
-                            "segmentKey": "af5b7649",
-                            "bookingCode": "K",
-                            "cabin": "Economy",
-                            "fareBasisCode": "KRA1",
-                            "fareFamily": "Economy",
-                            "seatsRemaining": 9
-                          }
-                        ],
-                        "terms": {
-                          "changeable": false,
-                          "refundable": false,
-                          "summary": [
-                            {
-                              "level": "danger",
-                              "message": "Non-refundable"
-                            },
-                            {
-                              "level": "danger",
-                              "message": "Changes not allowed"
-                            },
-                            {
-                              "level": "info",
-                              "message": "Book by: 2026-03-22 12:44"
-                            }
-                          ],
-                          "changeFee": null,
-                          "refundFee": {
                             "pricing": {
                               "display": {
-                                "amount": 200.0,
-                                "currency": "USD"
+                                "total": 1423.42,
+                                "currency": "USD",
+                                "base": 1127.92,
+                                "fees": 0,
+                                "taxes": 295.5,
+                                "perPassenger": {
+                                  "adult": {
+                                    "base": 1127.92,
+                                    "currency": "USD",
+                                    "fees": 0,
+                                    "taxes": 295.5,
+                                    "total": 1423.42
+                                  },
+                                  "child": {
+                                    "base": 0,
+                                    "currency": "USD",
+                                    "fees": 0,
+                                    "taxes": 0,
+                                    "total": 0
+                                  },
+                                  "infant": {
+                                    "base": 0,
+                                    "currency": "USD",
+                                    "fees": 0,
+                                    "taxes": 0,
+                                    "total": 0
+                                  }
+                                }
                               },
-                              "converted": false
+                              "converted": true
                             },
-                            "percent": 100,
-                            "applicability": "noShow",
-                            "label": "No-show fee"
+                            "baggage": {
+                              "hasCarryOnBag": true,
+                              "hasCheckedBag": true,
+                              "included": [
+                                {
+                                  "bagType": "checked",
+                                  "description": "",
+                                  "passengerType": "ADT",
+                                  "pieces": 1,
+                                  "pricing": {
+                                    "display": {
+                                      "amount": 0,
+                                      "currency": "EUR"
+                                    },
+                                    "converted": false
+                                  },
+                                  "weightKg": 23
+                                },
+                                {
+                                  "bagType": "cabin",
+                                  "description": "Cabin bag",
+                                  "passengerType": "ADT",
+                                  "pieces": 1,
+                                  "pricing": {
+                                    "display": {
+                                      "amount": 0,
+                                      "currency": "EUR"
+                                    },
+                                    "converted": false
+                                  },
+                                  "unit": "kg",
+                                  "weightKg": 8
+                                }
+                              ]
+                            },
+                            "fare": {
+                              "family": "Economy",
+                              "mixedCabin": false,
+                              "mixedFareFamily": false,
+                              "seatsRemaining": 9
+                            },
+                            "passengers": {
+                              "adults": 1,
+                              "children": 0,
+                              "infants": 0
+                            },
+                            "segments": [
+                              {
+                                "segmentKey": "096fada4",
+                                "stopCount": 0,
+                                "originCode": "JFK",
+                                "originName": "John F. Kennedy International Airport",
+                                "destinationCode": "FRA",
+                                "destinationName": "Frankfurt Main Airport",
+                                "departureTime": "2026-07-01T16:25:00",
+                                "arrivalTime": "2026-07-02T06:10:00",
+                                "direction": "OUTBOUND",
+                                "duration": {
+                                  "iso8601": "PT7H45M",
+                                  "minutes": 465
+                                },
+                                "flight": {
+                                  "marketingNumber": "2017",
+                                  "operatingNumber": "2017"
+                                },
+                                "carrier": {
+                                  "marketingCode": "DE",
+                                  "marketingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
+                                  "marketingName": "Condor Flugdienst",
+                                  "operatingCode": "DE",
+                                  "operatingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
+                                  "operatingName": "Condor Flugdienst"
+                                }
+                              },
+                              {
+                                "segmentKey": "8528a309",
+                                "stopCount": 0,
+                                "originCode": "FRA",
+                                "originName": "Frankfurt Main Airport",
+                                "destinationCode": "CDG",
+                                "destinationName": "Charles de Gaulle International Airport",
+                                "departureTime": "2026-07-02T08:55:00",
+                                "arrivalTime": "2026-07-02T10:15:00",
+                                "direction": "OUTBOUND",
+                                "duration": {
+                                  "iso8601": "PT1H20M",
+                                  "minutes": 80
+                                },
+                                "flight": {
+                                  "marketingNumber": "4265",
+                                  "operatingNumber": "4265"
+                                },
+                                "carrier": {
+                                  "marketingCode": "DE",
+                                  "marketingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
+                                  "marketingName": "Condor Flugdienst",
+                                  "operatingCode": "DE",
+                                  "operatingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
+                                  "operatingName": "Condor Flugdienst"
+                                }
+                              },
+                              {
+                                "segmentKey": "f15d5c4e",
+                                "stopCount": 0,
+                                "originCode": "CDG",
+                                "originName": "Charles de Gaulle International Airport",
+                                "destinationCode": "FRA",
+                                "destinationName": "Frankfurt Main Airport",
+                                "departureTime": "2026-08-02T08:25:00",
+                                "arrivalTime": "2026-08-02T09:55:00",
+                                "direction": "INBOUND",
+                                "duration": {
+                                  "iso8601": "PT1H30M",
+                                  "minutes": 90
+                                },
+                                "flight": {
+                                  "marketingNumber": "4292",
+                                  "operatingNumber": "4292"
+                                },
+                                "carrier": {
+                                  "marketingCode": "DE",
+                                  "marketingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
+                                  "marketingName": "Condor Flugdienst",
+                                  "operatingCode": "DE",
+                                  "operatingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
+                                  "operatingName": "Condor Flugdienst"
+                                }
+                              },
+                              {
+                                "segmentKey": "af5b7649",
+                                "stopCount": 0,
+                                "originCode": "FRA",
+                                "originName": "Frankfurt Main Airport",
+                                "destinationCode": "JFK",
+                                "destinationName": "John F. Kennedy International Airport",
+                                "departureTime": "2026-08-02T11:40:00",
+                                "arrivalTime": "2026-08-02T14:25:00",
+                                "direction": "INBOUND",
+                                "duration": {
+                                  "iso8601": "PT8H45M",
+                                  "minutes": 525
+                                },
+                                "flight": {
+                                  "marketingNumber": "2016",
+                                  "operatingNumber": "2016"
+                                },
+                                "carrier": {
+                                  "marketingCode": "DE",
+                                  "marketingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
+                                  "marketingName": "Condor Flugdienst",
+                                  "operatingCode": "DE",
+                                  "operatingLogo": "https://production.nuitee.flights/static/images/airlines/DE.png",
+                                  "operatingName": "Condor Flugdienst"
+                                }
+                              }
+                            ],
+                            "segmentFares": [
+                              {
+                                "segmentKey": "096fada4",
+                                "bookingCode": "U",
+                                "cabin": "Economy",
+                                "fareBasisCode": "URA1",
+                                "fareFamily": "Economy",
+                                "seatsRemaining": 9
+                              },
+                              {
+                                "segmentKey": "8528a309",
+                                "bookingCode": "W",
+                                "cabin": "Economy",
+                                "fareBasisCode": "URA1",
+                                "fareFamily": "Economy",
+                                "seatsRemaining": 9
+                              },
+                              {
+                                "segmentKey": "f15d5c4e",
+                                "bookingCode": "W",
+                                "cabin": "Economy",
+                                "fareBasisCode": "KRA1",
+                                "fareFamily": "Economy",
+                                "seatsRemaining": 9
+                              },
+                              {
+                                "segmentKey": "af5b7649",
+                                "bookingCode": "K",
+                                "cabin": "Economy",
+                                "fareBasisCode": "KRA1",
+                                "fareFamily": "Economy",
+                                "seatsRemaining": 9
+                              }
+                            ],
+                            "terms": {
+                              "changeable": false,
+                              "refundable": false,
+                              "summary": [
+                                {
+                                  "level": "danger",
+                                  "message": "Non-refundable"
+                                },
+                                {
+                                  "level": "danger",
+                                  "message": "Changes not allowed"
+                                },
+                                {
+                                  "level": "info",
+                                  "message": "Book by: 2026-03-22 12:44"
+                                }
+                              ],
+                              "changeFee": null,
+                              "refundFee": {
+                                "pricing": {
+                                  "display": {
+                                    "amount": 200.0,
+                                    "currency": "USD"
+                                  },
+                                  "converted": false
+                                },
+                                "percent": 100,
+                                "applicability": "noShow",
+                                "label": "No-show fee"
+                              }
+                            }
                           }
                         }
-                      }
+                      ]
                     }
-                  ]
+                  },
+                  "verifyExternalOffersPending": {
+                    "summary": "externalOffers not ready (empty array)",
+                    "description": "`data[0].externalOffers` is `[]` while the check is still running, when it fails, or when no comparison is available for this trip. Journey trimmed.",
+                    "value": {
+                      "data": [
+                        {
+                          "journey": {
+                            "journeyKey": "6cce3981d54ebfaa",
+                            "offerId": "01a1e920-92f0-7743-a26e-7baf134f0a7e",
+                            "pricing": {
+                              "display": {
+                                "total": 133.55,
+                                "currency": "EUR"
+                              }
+                            },
+                            "segments": [
+                              {
+                                "originCode": "CDG",
+                                "destinationCode": "LHR",
+                                "departureTime": "2026-12-10T16:30:00",
+                                "arrivalTime": "2026-12-10T16:45:00",
+                                "carrier": {
+                                  "marketingCode": "BA",
+                                  "marketingName": "British Airways"
+                                },
+                                "flight": {
+                                  "marketingNumber": "311",
+                                  "operatingNumber": "311"
+                                }
+                              }
+                            ],
+                            "_note": "journey trimmed for documentation; full verify response includes complete journey"
+                          },
+                          "externalOffers": []
+                        }
+                      ]
+                    }
+                  },
+                  "verifyExternalOffersOk": {
+                    "summary": "externalOffers ready",
+                    "description": "Market price comparison is ready (for example a later verify after the check has finished). `data[0].externalOffers` is the array of booking links. Empty fields are omitted.",
+                    "value": {
+                      "data": [
+                        {
+                          "journey": {
+                            "journeyKey": "6cce3981d54ebfaa",
+                            "offerId": "01a1e920-92f0-7743-a26e-7baf134f0a7e",
+                            "pricing": {
+                              "display": {
+                                "total": 133.55,
+                                "currency": "EUR"
+                              }
+                            },
+                            "segments": [
+                              {
+                                "originCode": "CDG",
+                                "destinationCode": "LHR",
+                                "departureTime": "2026-12-10T16:30:00",
+                                "arrivalTime": "2026-12-10T16:45:00",
+                                "carrier": {
+                                  "marketingCode": "BA",
+                                  "marketingName": "British Airways"
+                                },
+                                "flight": {
+                                  "marketingNumber": "311",
+                                  "operatingNumber": "311"
+                                }
+                              }
+                            ],
+                            "_note": "journey trimmed for documentation; full verify response includes complete journey"
+                          },
+                          "externalOffers": [
+                            {
+                              "url": "https://www.google.com/travel/clk/f",
+                              "postData": "u=...",
+                              "providerName": "British Airways",
+                              "price": {
+                                "amount": 106.0,
+                                "currency": "EUR"
+                              },
+                              "type": "airline",
+                              "baggage": {
+                                "carryOn": {
+                                  "included": true,
+                                  "quantity": 1
+                                },
+                                "notes": [
+                                  "1 free carry-on"
+                                ]
+                              }
+                            },
+                            {
+                              "url": "https://www.google.com/travel/clk/f",
+                              "postData": "u=...",
+                              "providerName": "Justfly.com",
+                              "price": {
+                                "amount": 134.0,
+                                "currency": "EUR"
+                              },
+                              "type": "agency",
+                              "baggage": {
+                                "carryOn": {
+                                  "included": true,
+                                  "quantity": 1
+                                },
+                                "checked": {
+                                  "included": false,
+                                  "quantity": 1,
+                                  "price": 85
+                                },
+                                "notes": [
+                                  "1 free carry-on",
+                                  "1st checked bag: 85"
+                                ]
+                              }
+                            },
+                            {
+                              "url": "https://www.google.com/travel/clk/f",
+                              "postData": "u=...",
+                              "providerName": "wego",
+                              "price": {
+                                "amount": 134.0,
+                                "currency": "EUR"
+                              },
+                              "type": "agency",
+                              "baggage": {
+                                "carryOn": {
+                                  "included": true,
+                                  "quantity": 1
+                                },
+                                "checked": {
+                                  "included": false,
+                                  "quantity": 1,
+                                  "price": 85
+                                },
+                                "notes": [
+                                  "1 free carry-on",
+                                  "1st checked bag: 85"
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "verifyRateLimited": {
+                    "summary": "Rate limited (includeExternalOffers)",
+                    "description": "Verify succeeds; the upstream market check is not started because the per-key limit was exceeded. `data[0].externalOffers` is `[]`.",
+                    "value": {
+                      "data": [
+                        {
+                          "journey": {
+                            "journeyKey": "6cce3981d54ebfaa",
+                            "offerId": "01a1e920-92f0-7743-a26e-7baf134f0a7e",
+                            "pricing": {
+                              "display": {
+                                "total": 133.55,
+                                "currency": "EUR"
+                              }
+                            },
+                            "segments": [
+                              {
+                                "originCode": "CDG",
+                                "destinationCode": "LHR",
+                                "departureTime": "2026-12-10T16:30:00",
+                                "arrivalTime": "2026-12-10T16:45:00",
+                                "carrier": {
+                                  "marketingCode": "BA",
+                                  "marketingName": "British Airways"
+                                },
+                                "flight": {
+                                  "marketingNumber": "311",
+                                  "operatingNumber": "311"
+                                }
+                              }
+                            ],
+                            "_note": "journey trimmed for documentation"
+                          },
+                          "externalOffers": []
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -6283,6 +7030,28 @@
                         "description": "The search session has expired; search for new flights \u2014 offers from this search can no longer be used",
                         "message": "verify validation error: session expired",
                         "key": "bodyRequest.offerId"
+                      }
+                    }
+                  },
+                  "externalOffersFlagOff": {
+                    "summary": "includeExternalOffers without account flag (42002)",
+                    "value": {
+                      "error": {
+                        "code": 42002,
+                        "message": "verify validation error",
+                        "description": "external offers market check is not enabled for this account",
+                        "key": "bodyRequest.options.includeExternalOffers"
+                      }
+                    }
+                  },
+                  "externalOffersInvalidMarket": {
+                    "summary": "Invalid externalOffersMarket (42002)",
+                    "value": {
+                      "error": {
+                        "code": 42002,
+                        "message": "verify validation error",
+                        "description": "externalOffersMarket must be a 2-letter ISO 3166-1 alpha-2 country code",
+                        "key": "bodyRequest.options.externalOffersMarket"
                       }
                     }
                   }
@@ -6573,7 +7342,7 @@
                                     },
                                     "category": {
                                       "type": "string",
-                                      "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (sold at the provider price, item code in metadata.<category>.subCode)"
+                                      "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (item code in metadata.<category>.subCode)"
                                     },
                                     "label": {
                                       "type": "string",
@@ -6594,7 +7363,7 @@
                                           },
                                           "category": {
                                             "type": "string",
-                                            "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (sold at the provider price, item code in metadata.<category>.subCode)"
+                                            "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (item code in metadata.<category>.subCode)"
                                           },
                                           "passengerType": {
                                             "type": "string",
@@ -7437,7 +8206,7 @@
                                     },
                                     "category": {
                                       "type": "string",
-                                      "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (sold at the provider price, item code in metadata.<category>.subCode)"
+                                      "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (item code in metadata.<category>.subCode)"
                                     },
                                     "label": {
                                       "type": "string",
@@ -7458,7 +8227,7 @@
                                           },
                                           "category": {
                                             "type": "string",
-                                            "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (sold at the provider price, item code in metadata.<category>.subCode)"
+                                            "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (item code in metadata.<category>.subCode)"
                                           },
                                           "passengerType": {
                                             "type": "string",
@@ -8619,7 +9388,7 @@
                                 },
                                 "category": {
                                   "type": "string",
-                                  "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (sold at the provider price, item code in metadata.<category>.subCode)"
+                                  "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (item code in metadata.<category>.subCode)"
                                 },
                                 "label": {
                                   "type": "string",
@@ -8640,7 +9409,7 @@
                                       },
                                       "category": {
                                         "type": "string",
-                                        "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (sold at the provider price, item code in metadata.<category>.subCode)"
+                                        "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (item code in metadata.<category>.subCode)"
                                       },
                                       "passengerType": {
                                         "type": "string",
@@ -9196,7 +9965,7 @@
           "Flight Bookings"
         ],
         "summary": "Get cancellation quote",
-        "description": "## Overview\n\nReturns refund eligibility, estimated refund amounts, and penalty details for a booking **without actually cancelling it**. Use this before calling `POST /flights/bookings/{bookingId}/cancellations` to understand the financial impact of cancellation.\n\n## When to Use\n\n- **Pre-cancellation review** \u2014 Show the customer the potential maximum refund (not guaranteed) before they confirm cancellation\n- **Refund estimation** \u2014 Display potential maximum refund and penalty amounts in the booking management UI (refund is not granted until cancel completes)\n- **Eligibility check** \u2014 Determine whether the booking is within the void window (`isVoidable`) or eligible for a partial refund (`isRefundable`)\n\n## What You Get\n\n- **`confidence`** \u2014 How reliable the quote is (`confirmed`, `estimated`, `heuristic`, `unknown`)\n- **`isRefundable` / `isVoidable`** \u2014 Quick eligibility flags\n- **`refund` / `penalty`** \u2014 Aggregate amounts with margin applied. `refund` is the potential maximum the airline may refund \u2014 not a granted/guaranteed amount\n- **`penalties[]`** \u2014 Itemised penalty breakdown when available\n- **`tickets[]`** \u2014 Per-ticket detail when available\n- **`destination`** \u2014 Where refunded money goes (`original_payment`, `agency_deposit`, `voucher`, etc.)\n- **`vouchers[]`** \u2014 Airline travel vouchers / credit-shells when `destination` is `voucher`; omitted when absent. Distinct from LiteAPI discount `voucherCode` on prebook\n\n## Concurrent cancellation\n\nIf a cancellation was already submitted and is still awaiting provider confirmation, this endpoint returns **HTTP 409** with code `49007` (`CONCURRENT_OPERATION`). A new quote is not available until that cancellation completes or fails.\n\n## Refund amount caveat\n\nThe `refund` amount on a cancellation quote is the **potential maximum** the airline may refund if cancellation proceeds under the quoted conditions. It is an estimate for decision-making only and is **not granted** \u2014 the final refund (if any) is determined when cancellation completes and may be lower or zero. The refund may arrive asynchronously once the airline determines the final amount.\n\n## Key Features\n\n- **Non-destructive** \u2014 Does not cancel the booking; safe to call before user confirmation\n- **Margin-applied pricing** \u2014 All amounts (including voucher `pricing.display`) reflect the same margin applied at booking time\n- **Booking currency** \u2014 Every amount, including `tickets[]` and `penalties[]` lines, is returned in the booking currency. Amounts the airline quotes in another currency are converted at the rate implied by the quote itself, or at the current exchange rate when the quote does not price them in the booking currency\n\n## Quick Start\n\nProvide the `bookingId` from `POST /flights/bookings` in the URL path. Every call hits the upstream provider \u2014 do not place this on a hot polling loop.",
+        "description": "## Overview\n\nReturns refund eligibility, estimated refund amounts, and penalty details for a booking **without actually cancelling it**. Use this before calling `POST /flights/bookings/{bookingId}/cancellations` to understand the financial impact of cancellation.\n\n## When to Use\n\n- **Pre-cancellation review** \u2014 Show the customer the potential maximum refund (not guaranteed) before they confirm cancellation\n- **Refund estimation** \u2014 Display potential maximum refund and penalty amounts in the booking management UI (refund is not granted until cancel completes)\n- **Eligibility check** \u2014 Determine whether the booking is within the void window (`isVoidable`) or eligible for a partial refund (`isRefundable`)\n\n## What You Get\n\n- **`confidence`** \u2014 How reliable the quote is (`confirmed`, `estimated`, `heuristic`, `unknown`)\n- **`timestamp` / `expiresAt`** \u2014 When the quote was generated and, when present, when it stops being valid (UTC)\n- **`isRefundable` / `isVoidable`** \u2014 Quick eligibility flags\n- **`refund` / `penalty`** \u2014 Aggregate amounts with margin applied. `refund` is the potential maximum the airline may refund \u2014 not a granted/guaranteed amount\n- **`penalties[]`** \u2014 Itemised penalty breakdown when available\n- **`tickets[]`** \u2014 Per-ticket detail when available\n- **`destination`** \u2014 Where refunded money goes (`original_payment`, `agency_deposit`, `voucher`, etc.)\n- **`vouchers[]`** \u2014 Airline travel vouchers / credit-shells when `destination` is `voucher`; omitted when absent. Distinct from LiteAPI discount `voucherCode` on prebook\n\n## Quote validity\n\nWhen present, `expiresAt` is the time until which the quote is valid. This is usually about 10 minutes after `timestamp`, and earlier when the airline's own deadline comes first, so read the value from the response instead of assuming a fixed window. After `expiresAt`, request a new quote before showing amounts to the customer. `expiresAt` is not returned on every quote yet: when it is absent, request a new quote shortly before you show the amounts instead of reusing an earlier one.\n\nAn expired quote does not block cancellation. `POST /flights/bookings/{bookingId}/cancellations` checks with the airline at the time of the call, and the final amounts are the ones in its response and in the webhooks.\n\n## Concurrent cancellation\n\nIf a cancellation was already submitted and is still awaiting provider confirmation, this endpoint returns **HTTP 409** with code `49007` (`CONCURRENT_OPERATION`). A new quote is not available until that cancellation completes or fails.\n\n## Refund amount caveat\n\nThe `refund` amount on a cancellation quote is the **potential maximum** the airline may refund if cancellation proceeds under the quoted conditions. It is an estimate for decision-making only and is **not granted** \u2014 the final refund (if any) is determined when cancellation completes and may be lower or zero. The refund may arrive asynchronously once the airline determines the final amount.\n\n## Key Features\n\n- **Non-destructive** \u2014 Does not cancel the booking; safe to call before user confirmation\n- **Margin-applied pricing** \u2014 All amounts (including voucher `pricing.display`) reflect the same margin applied at booking time\n- **Booking currency** \u2014 Every amount, including `tickets[]` and `penalties[]` lines, is returned in the booking currency. Amounts the airline quotes in another currency are converted at the rate implied by the quote itself, or at the current exchange rate when the quote does not price them in the booking currency\n\n## Quick Start\n\nProvide the `bookingId` from `POST /flights/bookings` in the URL path. Every call hits the upstream provider \u2014 do not place this on a hot polling loop.",
         "parameters": [
           {
             "name": "bookingId",
@@ -9386,8 +10155,8 @@
                           },
                           "expiresAt": {
                             "type": "string",
-                            "nullable": true,
-                            "description": "UTC timestamp when this quote expires"
+                            "format": "date-time",
+                            "description": "UTC timestamp after which this quote is no longer valid. Request a new quote after this time. Omitted when the quote carries no expiry"
                           },
                           "pnr": {
                             "type": "string",
@@ -9481,6 +10250,7 @@
                         }
                       ],
                       "destination": "voucher",
+                      "expiresAt": "2026-07-01T17:58:54.987Z",
                       "pnr": "IPM1XX",
                       "vouchers": [
                         {
@@ -9687,7 +10457,7 @@
           "Flight Bookings"
         ],
         "summary": "Cancel a booking",
-        "description": "## Overview\n\n**Cancels a flight booking.** Submits cancellation for an existing booking and returns the cancellation outcome. Call `GET /flights/bookings/{bookingId}/cancellations` first to preview the financial impact without committing.\n\nIf cancellation is accepted but not yet confirmed, this endpoint returns **HTTP 202** with `status: CONFIRMED` (the booking is unchanged until the airline finalizes). Retries while cancellation is still pending are idempotent. While cancellation is awaiting confirmation, a subsequent `GET /flights/bookings/{bookingId}` includes `cancelIntentAt` (timestamp of the cancel request). When cancellation completes, the response is **HTTP 200** with a final status of `CANCELLED` or `CANCELLED_WITH_CHARGES`. All asynchronous cancellation updates are delivered as webhook events \u2014 subscribe to flight booking webhooks to receive final confirmation and status changes.\n\n## When to Use\n\n- **Confirmed cancellation** \u2014 Cancel the booking with the airline after the cancel quote has been reviewed and agreed\n\n## What You Get\n\n- **`bookingId`** \u2014 The LiteAPI booking identifier\n- **`status`** \u2014 Current booking status: `CONFIRMED` while cancellation is awaiting airline confirmation (HTTP 202), or final `CANCELLED` / `CANCELLED_WITH_CHARGES` (HTTP 200)\n- **`cancellation_fee`** \u2014 Total cancellation penalty; often `0` on idempotent pending retries\n- **`refund_amount`** \u2014 Amount to be returned (if any)\n- **`currency`** \u2014 Currency of the fee and refund amounts\n- **`destination`** \u2014 Where refunded money goes (`original_payment`, `agency_deposit`, `voucher`, etc.)\n- **`vouchers[]`** \u2014 Airline travel vouchers when issued in lieu of cash; omitted when absent\n\n## Key Features\n\n- **Hotel-parity response** \u2014 Flat `data` object with `bookingId`, `status`, `cancellation_fee`, `refund_amount`, `currency`, plus optional `destination` / `vouchers`\n- **Pending cancel intent** \u2014 HTTP 202 when the airline accepts the cancel but has not confirmed it yet; booking stays `CONFIRMED` until cancellation is finalized, and `GET /flights/bookings/{bookingId}` returns `cancelIntentAt`\n- **Fee-based final status** \u2014 When cancellation completes (HTTP 200), the final `status` depends on `cancellation_fee`: if the fee is `0`, the booking is fully cancelled (`CANCELLED`); if the fee is greater than `0`, the booking is cancelled with charges retained (`CANCELLED_WITH_CHARGES`)\n\n## Quick Start\n\nProvide the `bookingId` from `POST /flights/bookings` in the URL path. No request body is required.",
+        "description": "## Overview\n\n**Cancels a flight booking.** Submits cancellation for an existing booking and returns the cancellation outcome. Call `GET /flights/bookings/{bookingId}/cancellations` first to preview the financial impact without committing. A quote is not required for this call and its `expiresAt` is not checked: the cancellation is always verified with the airline when you call this endpoint.\n\nIf cancellation is accepted but not yet confirmed, this endpoint returns **HTTP 202** with `status: CONFIRMED` (the booking is unchanged until the airline finalizes). Retries while cancellation is still pending are idempotent. While cancellation is awaiting confirmation, a subsequent `GET /flights/bookings/{bookingId}` includes `cancelIntentAt` (timestamp of the cancel request). When cancellation completes, the response is **HTTP 200** with a final status of `CANCELLED` or `CANCELLED_WITH_CHARGES`. All asynchronous cancellation updates are delivered as webhook events \u2014 subscribe to flight booking webhooks to receive final confirmation and status changes.\n\n## When to Use\n\n- **Confirmed cancellation** \u2014 Cancel the booking with the airline after the cancel quote has been reviewed and agreed\n\n## What You Get\n\n- **`bookingId`** \u2014 The LiteAPI booking identifier\n- **`status`** \u2014 Current booking status: `CONFIRMED` while cancellation is awaiting airline confirmation (HTTP 202), or final `CANCELLED` / `CANCELLED_WITH_CHARGES` (HTTP 200)\n- **`cancellation_fee`** \u2014 Total cancellation penalty; often `0` on idempotent pending retries\n- **`refund_amount`** \u2014 Amount to be returned (if any)\n- **`currency`** \u2014 Currency of the fee and refund amounts\n- **`destination`** \u2014 Where refunded money goes (`original_payment`, `agency_deposit`, `voucher`, etc.)\n- **`vouchers[]`** \u2014 Airline travel vouchers when issued in lieu of cash; omitted when absent\n\n## Key Features\n\n- **Hotel-parity response** \u2014 Flat `data` object with `bookingId`, `status`, `cancellation_fee`, `refund_amount`, `currency`, plus optional `destination` / `vouchers`\n- **Pending cancel intent** \u2014 HTTP 202 when the airline accepts the cancel but has not confirmed it yet; booking stays `CONFIRMED` until cancellation is finalized, and `GET /flights/bookings/{bookingId}` returns `cancelIntentAt`\n- **Fee-based final status** \u2014 When cancellation completes (HTTP 200), the final `status` depends on `cancellation_fee`: if the fee is `0`, the booking is fully cancelled (`CANCELLED`); if the fee is greater than `0`, the booking is cancelled with charges retained (`CANCELLED_WITH_CHARGES`)\n\n## Quick Start\n\nProvide the `bookingId` from `POST /flights/bookings` in the URL path. No request body is required.",
         "parameters": [
           {
             "name": "bookingId",
@@ -10160,7 +10930,7 @@
         ],
         "summary": "Precharge extra charges on a booking",
         "operationId": "prechargeFlightExtraCharges",
-        "description": "## Overview\n\nCreates a pending post-booking extra-charge batch for an existing flight booking and returns an opaque `chargesId`. When the batch is paid with `TRANSACTION_ID`, also creates a PaymentIntent (`transactionId` + `secretKey`) when `usePaymentSdk` is true.\n\n## Payment methods\n\n- **Credit-line booking** — `CREDIT` (default) bills the credit line; `TRANSACTION_ID` creates a Stripe PaymentIntent so the passenger pays (requires `usePaymentSdk: true`)\n- **Stripe booking** — `TRANSACTION_ID` (requires `usePaymentSdk: true`)\n- **WL / CMI booking** — `MANUAL` (system admin / operations only): nothing is captured; support collects the payment outside LiteAPI and marks it paid with `PUT /extra-charges/charges`\n- **Card stored on your account** — `ACC_CREDIT_CARD` is also available on credit-line, Stripe and voucher-only bookings when the booking's account has a stored card. It is never the default; the batch is charged to that card on `/charges`. In sandbox mode, the charge is recorded without charging the card.\n\nThe chosen method is returned in `paymentTypes` and recorded in `chargesId`.\n\n## Access\n\nRequires Flights API access. Post-booking extra charges are not enabled by default — contact the LiteAPI support team to request access.\n\n## When to Use\n\n- Attach fees after confirmation (seat change, baggage, admin adjustment)\n- Obtain a Stripe client secret so the customer can confirm payment before `POST .../extra-charges/charges`\n\n## What You Get\n\n- **`chargesId`** — Opaque token required by `/extra-charges/charges` (do not re-send charge lines)\n- **`paymentTypes`** — The method chosen for this batch (`CREDIT`, `TRANSACTION_ID`, `ACC_CREDIT_CARD` or `MANUAL`)\n- **`transactionId` / `secretKey`** — Present when the batch is paid with `TRANSACTION_ID` and `usePaymentSdk` is true\n- Existing extras totals plus pending batch totals\n\n## Constraints\n\n- Booking status must be `CONFIRMED` or `PENDING_CONFIRMATION`\n- All lines in one request must share the same currency\n- Payment method on `/charges` must match the method chosen here",
+        "description": "## Overview\n\nCreates a pending post-booking extra-charge batch for an existing flight booking and returns an opaque `chargesId`. When the batch is paid with `TRANSACTION_ID`, also creates a PaymentIntent (`transactionId` + `secretKey`) when `usePaymentSdk` is true.\n\n## Payment methods\n\n- **Credit-line booking** \u2014 `CREDIT` (default) bills the credit line; `TRANSACTION_ID` creates a Stripe PaymentIntent so the passenger pays (requires `usePaymentSdk: true`)\n- **Stripe booking** \u2014 `TRANSACTION_ID` (requires `usePaymentSdk: true`)\n- **WL / CMI booking** \u2014 `MANUAL` (system admin / operations only): nothing is captured; support collects the payment outside LiteAPI and marks it paid with `PUT /extra-charges/charges`\n- **Card stored on your account** \u2014 `ACC_CREDIT_CARD` is also available on credit-line, Stripe and voucher-only bookings when the booking's account has a stored card. It is never the default; the batch is charged to that card on `/charges`. In sandbox mode, the charge is recorded without charging the card.\n\nThe chosen method is returned in `paymentTypes` and recorded in `chargesId`.\n\n## Access\n\nRequires Flights API access. Post-booking extra charges are not enabled by default \u2014 contact the LiteAPI support team to request access.\n\n## When to Use\n\n- Attach fees after confirmation (seat change, baggage, admin adjustment)\n- Obtain a Stripe client secret so the customer can confirm payment before `POST .../extra-charges/charges`\n\n## What You Get\n\n- **`chargesId`** \u2014 Opaque token required by `/extra-charges/charges` (do not re-send charge lines)\n- **`paymentTypes`** \u2014 The method chosen for this batch (`CREDIT`, `TRANSACTION_ID`, `ACC_CREDIT_CARD` or `MANUAL`)\n- **`transactionId` / `secretKey`** \u2014 Present when the batch is paid with `TRANSACTION_ID` and `usePaymentSdk` is true\n- Existing extras totals plus pending batch totals\n\n## Constraints\n\n- Booking status must be `CONFIRMED` or `PENDING_CONFIRMATION`\n- All lines in one request must share the same currency\n- Payment method on `/charges` must match the method chosen here",
         "parameters": [
           {
             "name": "bookingId",
@@ -10443,7 +11213,7 @@
         ],
         "summary": "Confirm extra charges on a booking",
         "operationId": "chargeFlightExtraCharges",
-        "description": "## Overview\n\nConfirms a pending extra-charge batch created by `/extra-charges/precharges`. Captures the Stripe PaymentIntent, bills the credit line, charges the card stored on the booking's account (`ACC_CREDIT_CARD`; in sandbox mode, recorded without charging the card), or (MANUAL) records the lines as `awaiting_payment`, then appends the lines to the booking.\n\n## Access\n\nRequires Flights API access. Post-booking extra charges are not enabled by default — contact the LiteAPI support team to request access.\n\n## Idempotency\n\nIdempotent on `chargesId`, mirroring `POST /flights/bookings` prebookId replay:\n\n- **Already confirmed** — HTTP 200 with `data.message` and the persisted extras (no re-capture / no duplicate credit-line billing)\n- **Concurrent confirm** — HTTP 409 / `45035` while another confirm for the same `chargesId` holds the Redis lock; retry after the first completes\n\n## When to Use\n\n- After the customer confirmed the Stripe PaymentIntent (status `requires_capture` / `succeeded`), or immediately for `CREDIT` and `ACC_CREDIT_CARD`\n\n## Constraints\n\n- Body only needs `chargesId` + `payment` (charge lines are encoded in `chargesId`)\n- `payment.method` must match the method chosen at precharges (`TRANSACTION_ID`, `CREDIT`, `ACC_CREDIT_CARD` or `MANUAL`); ids minted before methods were recorded must use the booking's original payment\n- For Stripe, `payment.transactionId` must be the id returned by precharges",
+        "description": "## Overview\n\nConfirms a pending extra-charge batch created by `/extra-charges/precharges`. Captures the Stripe PaymentIntent, bills the credit line, charges the card stored on the booking's account (`ACC_CREDIT_CARD`; in sandbox mode, recorded without charging the card), or (MANUAL) records the lines as `awaiting_payment`, then appends the lines to the booking.\n\n## Access\n\nRequires Flights API access. Post-booking extra charges are not enabled by default \u2014 contact the LiteAPI support team to request access.\n\n## Idempotency\n\nIdempotent on `chargesId`, mirroring `POST /flights/bookings` prebookId replay:\n\n- **Already confirmed** \u2014 HTTP 200 with `data.message` and the persisted extras (no re-capture / no duplicate credit-line billing)\n- **Concurrent confirm** \u2014 HTTP 409 / `45035` while another confirm for the same `chargesId` holds the Redis lock; retry after the first completes\n\n## When to Use\n\n- After the customer confirmed the Stripe PaymentIntent (status `requires_capture` / `succeeded`), or immediately for `CREDIT` and `ACC_CREDIT_CARD`\n\n## Constraints\n\n- Body only needs `chargesId` + `payment` (charge lines are encoded in `chargesId`)\n- `payment.method` must match the method chosen at precharges (`TRANSACTION_ID`, `CREDIT`, `ACC_CREDIT_CARD` or `MANUAL`); ids minted before methods were recorded must use the booking's original payment\n- For Stripe, `payment.transactionId` must be the id returned by precharges",
         "parameters": [
           {
             "name": "bookingId",
@@ -11246,7 +12016,7 @@
           "Flight Bookings"
         ],
         "summary": "List bookings",
-        "description": "## Overview\n\nList confirmed flight bookings owned by the authenticated user. Supports an optional PNR + last-name lookup for retrieving a single booking.\n\n## When to Use\n\n- **\"My bookings\" page** - Display the authenticated user's confirmed flight bookings\n- **PNR lookup** - Retrieve a single booking by `airlinePnr` and a passenger's `lastName`\n- **Booking management** - Build dashboards or list views of past and upcoming reservations\n\n## What You Get\n\n- **Confirmed bookings only** - Returns records persisted from the booking flow;\n- **Full booking objects** with status, journey, passengers, order reference, and pricing\n- **Sandbox isolation** - Sandbox and live bookings are scoped by the API key used\n\n## Key Features\n\n- **Owner-scoped**: Only returns bookings belonging to the authenticated user\n- **PNR + last-name lookup**: When both `airlinePnr` and `lastName` are supplied, returns a single matching booking; both are required together\n- **Stable response shape**: `data` is always an array containing exactly one element with a `bookings` array\n\n## Quick Start\n\nCall with no query parameters to list all bookings for the authenticated user. To look up a specific booking, pass both `airlinePnr` and `lastName`.",
+        "description": "## Overview\n\nList flight bookings owned by the authenticated user. Supports an optional PNR + last-name lookup for retrieving a single booking.\n\n## When to Use\n\n- **\"My bookings\" page** - Display the authenticated user's flight bookings\n- **PNR lookup** - Retrieve a single booking by `airlinePnr` and a passenger's `lastName`\n- **Booking management** - Build dashboards or list views of past and upcoming reservations\n\n## What You Get\n\n- **Bookings only** - Returns the bookings made with `POST /flights/bookings`, whatever their status; prebooks are not included\n- **Status as last updated** - `status` can lag behind the up-to-date status; use `GET /flights/bookings/{bookingId}` for the up-to-date status and for `ticketData`, which this list does not include\n- **Full booking objects** with status, journey, passengers, order reference, and pricing\n- **Sandbox isolation** - Sandbox and live bookings are scoped by the API key used\n\n## Key Features\n\n- **Owner-scoped**: Only returns bookings belonging to the authenticated user\n- **PNR + last-name lookup**: When both `airlinePnr` and `lastName` are supplied, returns a single matching booking; both are required together\n- **Stable response shape**: `data` is always an array containing exactly one element with a `bookings` array\n\n## Quick Start\n\nCall with no query parameters to list all bookings for the authenticated user. To look up a specific booking, pass both `airlinePnr` and `lastName`.",
         "parameters": [
           {
             "name": "airlinePnr",
@@ -11287,7 +12057,7 @@
                             "items": {
                               "$ref": "#/components/schemas/FlightBooking"
                             },
-                            "description": "Confirmed bookings owned by the authenticated user. Empty array when the user has no bookings."
+                            "description": "Bookings owned by the authenticated user. Empty array when the user has no bookings."
                           }
                         }
                       },
@@ -11508,7 +12278,7 @@
           "Flight Bookings"
         ],
         "summary": "2. Complete a booking",
-        "description": "## Overview\n\nComplete a flight reservation by confirming a prebook and processing payment. This is the final step in the booking flow.\n\n## When to Use\n\n- **Final booking confirmation** - Convert a prebook into a confirmed booking\n- **Payment completion** - Confirm with Stripe (`TRANSACTION_ID`), bill an enabled **credit line** (`CREDIT`), pay with a **credit card** (`CREDIT_CARD` via the secure endpoint), or charge the **card stored on your account** (`ACC_CREDIT_CARD`)\n- **After service selection** - Book after optionally attaching seats or baggage via the services endpoint\n\n## What You Get\n\n- **Confirmed booking** with a unique booking ID\n- **Payment confirmation** with transaction details\n- **Full itinerary** including all segments and passenger assignments\n- **Provider confirmation** reference number\n\n## Key Features\n\n- **Idempotent**: Returns the existing booking (HTTP 200 + `data[0].message`) if one already exists for the given `prebookId`. Transient book failures are retried in place without exposing a terminal failure status. Concurrent duplicate requests while a book is in progress return HTTP 409 (`45035`).\n- **Payments**: Stripe uses `transactionId` from prebook or attach-services after SDK confirmation; credit line uses `CREDIT` with server-side eligibility checks; `CREDIT_CARD` charges the provided card immediately — send card details in `billingInfo` via `https://pci-book.liteapi.travel` (contact the team to enable this on your API key); `ACC_CREDIT_CARD` charges the card saved on your account immediately, with no card details in the request (in sandbox it simulates the booking without a charge)\n- **Provider confirmation**: Finalizes the reservation on the provider side\n\n## Quick Start\n\n**Required fields**: `prebookId` (from `POST /flights/prebooks`), `payment` with `method` and, for Stripe, `transactionId`\n\n**Tip**: If you used `POST /flights/prebooks/{prebookId}/services` to attach ancillary services, use the new `transactionId` from that response, not the original prebook `transactionId`.\n\n## Vouchers\n\nA voucher applied at prebook (or attach-services) is checked again when you book, before anything is charged or booked. The booking is refused with HTTP 400, and nothing is charged, when since then the voucher was deactivated or deleted (`45088`), its validity period no longer includes the booking time (`45089`), its discount was changed so that it no longer gives the amount applied, or its minimum spend was raised above the price (`45090`), its usage limit was reached by other bookings (`45091`), or its remaining budget no longer covers the amount applied (`45092`). The amount applied is never changed at book: prebook again to apply the voucher as it is now. A booking retried in place after its voucher was already charged is not checked again.",
+        "description": "## Overview\n\nComplete a flight reservation by confirming a prebook and processing payment. This is the final step in the booking flow.\n\n## When to Use\n\n- **Final booking confirmation** - Convert a prebook into a confirmed booking\n- **Payment completion** - Confirm with Stripe (`TRANSACTION_ID`), bill an enabled **credit line** (`CREDIT`), pay with a **credit card** (`CREDIT_CARD` via the secure endpoint), take a card now and have it **charged before departure** (`CREDIT_CARD_SCHEDULED`), or charge the **card stored on your account** (`ACC_CREDIT_CARD`)\n- **After service selection** - Book after optionally attaching seats or baggage via the services endpoint\n\n## What You Get\n\n- **Confirmed booking** with a unique booking ID\n- **Payment confirmation** with transaction details\n- **Full itinerary** including all segments and passenger assignments\n- **Provider confirmation** reference number\n\n## Key Features\n\n- **Idempotent**: Returns the existing booking (HTTP 200 + `data[0].message`) if one already exists for the given `prebookId`. Transient book failures are retried in place without exposing a terminal failure status. Concurrent duplicate requests while a book is in progress return HTTP 409 (`45035`).\n- **Payments**: Stripe uses `transactionId` from prebook or attach-services after SDK confirmation; credit line uses `CREDIT` with server-side eligibility checks; `CREDIT_CARD` charges the provided card immediately \u2014 send card details in `billingInfo` via `https://pci-book.liteapi.travel` (contact the team to enable this on your API key); `CREDIT_CARD_SCHEDULED` takes the same `billingInfo` but charges the card later (see *Paying later* below); `ACC_CREDIT_CARD` charges the card saved on your account immediately, with no card details in the request (in sandbox it simulates the booking without a charge)\n- **Provider confirmation**: Finalizes the reservation on the provider side\n\n## Quick Start\n\n**Required fields**: `prebookId` (from `POST /flights/prebooks`), `payment` with `method` and, for Stripe, `transactionId`\n\n**Tip**: If you used `POST /flights/prebooks/{prebookId}/services` to attach ancillary services, use the new `transactionId` from that response, not the original prebook `transactionId`.\n\n## Paying later with `CREDIT_CARD_SCHEDULED`\n\nThe booking is confirmed and ticketed without charging the card. The card is not verified with the bank at booking; only the format of the card details is checked.\n\n- **When the card is charged**: 24 hours before the first departure. The exact time is returned as `paymentScheduledAt` on the prebook, book and booking responses. Departure times are local to the airport and the schedule does not apply the airport's UTC offset, so the charge can fall some hours earlier or later than exactly 24 hours before take-off; rely on `paymentScheduledAt`.\n- **Departure in less than 24 hours**: the card is charged when you book, exactly like `CREDIT_CARD`, and a declined card fails the booking. The prebook then lists the method without `paymentScheduledAt`.\n- **Availability**: listed in the prebook `paymentTypes` when the feature is enabled on your API key, there is an amount to charge and the departure is within 20 months. The card must not expire before the departure date.\n- **Amount**: the booking price minus any voucher, the amount `CREDIT_CARD` would charge. A voucher that covers the whole price leaves nothing to charge.\n- **Cancelling before the charge**: when the cancellation refunds the booking in full, the card is never charged. When part of the price is not refundable (an airline penalty or a non-refundable fee), the card is charged in full at cancellation and the refundable part is returned right away, so the traveller pays only what is not refundable. A booking that was never ticketed is not charged.\n- **Seats and bags after ticketing** can be added once the card has been charged.\n\n## Vouchers\n\nA voucher applied at prebook (or attach-services) is checked again when you book, before anything is charged or booked. The booking is refused with HTTP 400, and nothing is charged, when since then the voucher was deactivated or deleted (`45088`), its validity period no longer includes the booking time (`45089`), its discount was changed so that it no longer gives the amount applied, or its minimum spend was raised above the price (`45090`), its usage limit was reached by other bookings (`45091`), or its remaining budget no longer covers the amount applied (`45092`). The amount applied is never changed at book: prebook again to apply the voucher as it is now. With `TRANSACTION_ID`, an authorised and not yet captured card payment of the prebook's latest `transactionId` is cancelled when the booking is refused for its voucher, so the guest's card hold is released. A booking retried in place after its voucher was already charged is not checked again.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11530,6 +12300,7 @@
                       "SOURCE": "EXAMPLE",
                       "TIER": "GOLD"
                     },
+                    "clientReference": "e4d0f7cc-f900-4bd6-a996-251d3feac02a",
                     "metadata": {
                       "ip": "203.112.45.67",
                       "country": "FR",
@@ -11570,6 +12341,23 @@
                     }
                   }
                 },
+                "creditCardScheduled": {
+                  "summary": "Credit card charged before departure",
+                  "description": "`payment.method` is `CREDIT_CARD_SCHEDULED` with `billingInfo`. The booking is confirmed without charging the card; the card is charged 24 hours before the first departure (`paymentScheduledAt`). Send the request via `https://pci-book.liteapi.travel` so card details are tokenized in transit. Contact the team to enable this on your API key.",
+                  "value": {
+                    "prebookId": "019d0674-834d-7db7-9c8b-93fe8e46e7b8",
+                    "payment": {
+                      "method": "CREDIT_CARD_SCHEDULED",
+                      "billingInfo": {
+                        "creditCardNumber": "4242424242424242",
+                        "creditCardIdentifier": "123",
+                        "creditCardExpirationMonth": "12",
+                        "creditCardExpirationYear": "2030",
+                        "holderName": "Steve Doe"
+                      }
+                    }
+                  }
+                },
                 "accountCreditCard": {
                   "summary": "Card stored on your account",
                   "description": "`payment.method` is `ACC_CREDIT_CARD`. The card saved on your liteAPI account is charged for the full amount; no card details are sent in the request. In sandbox mode the booking is simulated without a charge.",
@@ -11583,7 +12371,7 @@
               }
             }
           },
-          "description": "Prebook ID and payment: `TRANSACTION_ID` + `transactionId` (Stripe), `CREDIT` (credit line), `CREDIT_CARD` + `billingInfo` (direct card via the secure endpoint), or `ACC_CREDIT_CARD` (card stored on your account), subject to server-side eligibility"
+          "description": "Prebook ID and payment: `TRANSACTION_ID` + `transactionId` (Stripe), `CREDIT` (credit line), `CREDIT_CARD` + `billingInfo` (direct card via the secure endpoint), `CREDIT_CARD_SCHEDULED` + `billingInfo` (same card, charged before departure), or `ACC_CREDIT_CARD` (card stored on your account), subject to server-side eligibility"
         },
         "responses": {
           "200": {
@@ -11680,7 +12468,7 @@
                     "value": {
                       "error": {
                         "code": 45009,
-                        "description": "payment method must be CREDIT, TRANSACTION_ID, CREDIT_CARD, ACC_CREDIT_CARD, or THIRD_PARTY",
+                        "description": "payment method must be CREDIT, TRANSACTION_ID, CREDIT_CARD, CREDIT_CARD_SCHEDULED, ACC_CREDIT_CARD, or THIRD_PARTY",
                         "key": "bodyRequest.payment.method",
                         "message": "invalid format: payment method unsupported"
                       }
@@ -12450,7 +13238,7 @@
                                     },
                                     "category": {
                                       "type": "string",
-                                      "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (sold at the provider price, item code in metadata.<category>.subCode)"
+                                      "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (item code in metadata.<category>.subCode)"
                                     },
                                     "label": {
                                       "type": "string",
@@ -12471,7 +13259,7 @@
                                           },
                                           "category": {
                                             "type": "string",
-                                            "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (sold at the provider price, item code in metadata.<category>.subCode)"
+                                            "description": "Service category: seat, baggage or, when enabled for the provider, meal, lounge, pet, wifi_entertainment, priority, assistance (item code in metadata.<category>.subCode)"
                                           },
                                           "passengerType": {
                                             "type": "string",
@@ -12595,7 +13383,13 @@
                             "items": {
                               "type": "string"
                             },
-                            "description": "Available payment methods for completing this prebook at `/flights/bookings`. Possible values: `TRANSACTION_ID` (use the returned Stripe `transactionId`), `CREDIT` (charge the account credit line), `CREDIT_CARD` (direct card payment via the secure endpoint `https://pci-book.liteapi.travel` with `billingInfo`; enabled per API key), `ACC_CREDIT_CARD` (charge the card stored on your account; listed when a payment method is saved on the account)."
+                            "description": "Available payment methods for completing this prebook at `/flights/bookings`. Possible values: `TRANSACTION_ID` (use the returned Stripe `transactionId`), `CREDIT` (charge the account credit line), `CREDIT_CARD` (direct card payment via the secure endpoint `https://pci-book.liteapi.travel` with `billingInfo`; enabled per API key), `CREDIT_CARD_SCHEDULED` (send the card via the secure endpoint now and have it charged 24 hours before the first departure; enabled per API key, listed when the departure is within 20 months and there is an amount to charge), `ACC_CREDIT_CARD` (charge the card stored on your account; listed when a payment method is saved on the account)."
+                          },
+                          "paymentScheduledAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "When the card would be charged if you book with `CREDIT_CARD_SCHEDULED`: 24 hours before the first departure in the origin airport's local time, expressed as a UTC timestamp. Returned when that method is listed in `paymentTypes`, so you can show the charge date before booking. Omitted when the departure is less than 24 hours away in that local time (the card is then charged at booking) and when the method is not available.",
+                            "example": "2027-03-14T22:00:00Z"
                           },
                           "searchId": {
                             "type": "string",
