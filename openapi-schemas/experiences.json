@@ -643,7 +643,8 @@
           },
           "customTags": {
             "type": "object",
-            "description": "Optional bag of up to 5 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$`; values are strings up to 255 characters.",
+            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$`; values are strings up to 255 characters.",
+            "maxProperties": 12,
             "additionalProperties": {
               "type": "string"
             },
@@ -1539,7 +1540,8 @@
           },
           "customTags": {
             "type": "object",
-            "description": "Optional bag of up to 5 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$`; values are strings up to 255 characters.",
+            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$`; values are strings up to 255 characters.",
+            "maxProperties": 12,
             "additionalProperties": {
               "type": "string"
             },

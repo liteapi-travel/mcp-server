@@ -2090,8 +2090,8 @@
                   "supplierRooms": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 100,
-                    "description": "Supplier rooms to map. Blank names are dropped and normalized duplicates removed; max 100 after deduplication. Name-only objects are valid. Every job is audited with attributes on both sides: our catalog attributes are added to the references, and facets stated in room names are derived on both sides.",
+                    "maxItems": 1000,
+                    "description": "Supplier rooms to map. Blank names are dropped and normalized duplicates removed; max 1000 after deduplication. Name-only objects are valid. Every job is audited with attributes on both sides: our catalog attributes are added to the references, and facets stated in room names are derived on both sides.",
                     "items": {
                       "type": "object",
                       "required": [

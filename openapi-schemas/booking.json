@@ -404,8 +404,8 @@
                           "description": "Represents the unique code used to redeem a voucher during the transaction."
                         },
                         "voucherTotalAmount": {
-                          "type": "string",
-                          "description": "Specifies the total monetary value or discount amount provided by the voucher."
+                          "type": "number",
+                          "description": "Voucher amount applied to the prebook, in `currency`, exact to the currency's minor unit: a fixed-amount voucher's value, a percentage voucher's maximum discount when the percentage exceeds it, otherwise the percentage rounded half-up to the cent. Never above `price` rounded to the currency's minor unit; a voucher that covers the price (a 100% voucher, or one worth at least the price) is exactly that amount, so nothing is left to pay (for example 16758 on a JPY `price` of 16757.6). The guest's card is charged `price` minus this amount, rounded to the cent (0 means no payment is created). Only returned when a voucher was applied."
                         },
                         "addonsRequest": {
                           "type": "array",
@@ -1095,8 +1095,8 @@
                           "description": "Represents the unique code used to redeem a voucher during the transaction."
                         },
                         "voucherTotalAmount": {
-                          "type": "string",
-                          "description": "Specifies the total monetary value or discount amount provided by the voucher."
+                          "type": "number",
+                          "description": "Voucher amount applied to the prebook, in `currency`, exact to the currency's minor unit: a fixed-amount voucher's value, a percentage voucher's maximum discount when the percentage exceeds it, otherwise the percentage rounded half-up to the cent. Never above `price` rounded to the currency's minor unit; a voucher that covers the price (a 100% voucher, or one worth at least the price) is exactly that amount, so nothing is left to pay (for example 16758 on a JPY `price` of 16757.6). The guest's card is charged `price` minus this amount, rounded to the cent (0 means no payment is created). Only returned when a voucher was applied."
                         },
                         "addonsRequest": {
                           "type": "array",
@@ -1349,6 +1349,16 @@
                         "message": "required request field is missing or wrong input"
                       }
                     }
+                  },
+                  "card amount after the voucher below the minimum card payment": {
+                    "description": "With `usePaymentSdk`, the amount left for the guest's card after the voucher is above 0 but below the smallest card payment accepted in the booking currency (0.50 USD, 0.50 EUR, 0.30 GBP, ...). A voucher that covers the whole price is accepted: the guest then pays 0 and no payment is created.",
+                    "value": {
+                      "error": {
+                        "code": 40038,
+                        "description": "the amount left to pay by card after the voucher is below the minimum card payment for the currency: 0.3 USD is left to pay, the minimum is 0.5 USD",
+                        "message": "card amount after the voucher is below the minimum card payment"
+                      }
+                    }
                   }
                 }
               }
@@ -1477,7 +1487,54 @@
       "post": {
         "tags": ["Make bookings"],
         "summary": "2. Complete a booking",
-        "description": "## Overview\n\n**Step 2 of 2** in the booking flow. Complete the booking by providing guest information and payment details. This confirms the reservation and creates the final booking.\n\n## When to Use\n\n- **After prebook** - Call this after creating a prebook session\n- **Payment processing** - Submit payment information to confirm booking\n- **Booking confirmation** - Finalize the reservation\n\n## What You Get\n\n- **Booking ID** - Unique identifier for the confirmed booking\n- **Hotel confirmation code** - Reference code from the hotel\n- **Complete booking details** - Dates, pricing, room information\n- **Cancellation policies** - Terms for cancelling the booking\n- **Guest information** - Confirmed guest details\n\n## Payment Methods\n\n- **ACC_CREDIT_CARD** - Direct credit card payment. In sandbox mode, this can be used to simulate a booking without getting charged.\n- **TRANSACTION** - Use when using Payment SDK (provide `transactionId`)\n- **WALLET** - Wallet payment method\n- **CREDIT** - Use account credit balance\n- **CREDIT_CARD** - Credit card payment via secure endpoint. Accepts any credit or debit card, including virtual credit cards. Send card details via `https://pci-book.liteapi.travel` using the `billingInfo` object. Contact the team to enable this on your API key.\n\n## Testing\n\nWhen testing sandbox bookings, simply use the `ACC_CREDIT_CARD` payment method. This allows you to simulate a booking without getting charged.\n\n## Required Information\n\n- **Prebook ID** - From the prebook step\n- **Guest details** - First name, last name, and email\n- **Payment information** - Payment method and details\n\n## Quick Start\n\nProvide the `prebookId`, guest information (firstName, lastName, email), and payment details. Returns confirmed booking with booking ID and confirmation code.\n\n## Vouchers\n\nA voucher applied at prebook is checked again when you book, before anything is charged or booked. The booking is refused with HTTP 400, and nothing is charged, when since the prebook the voucher was deactivated or deleted (`40033`), its validity period no longer includes the booking time (`40034`), its discount was changed so that it no longer gives the amount applied at prebook, or its minimum spend was raised above the price (`40035`), its usage limit was reached by other bookings (`40036`), or its remaining budget no longer covers the amount applied at prebook (`40037`). The amount applied at prebook is never changed at book: prebook again to apply the voucher as it is now. The same `clientReference` can be used again.",
+        "description": "## Overview\n\n**Step 2 of 2** in the booking flow. Complete the booking by providing guest information and payment details. This confirms the reservation and creates the final booking.\n\n## When to Use\n\n- **After prebook** - Call this after creating a prebook session\n- **Payment processing** - Submit payment information to confirm booking\n- **Booking confirmation** - Finalize the reservation\n\n## What You Get\n\n- **Booking ID** - Unique identifier for the confirmed booking\n- **Hotel confirmation code** - Reference code from the hotel\n- **Complete booking details** - Dates, pricing, room information\n- **Cancellation policies** - Terms for cancelling the booking\n- **Guest information** - Confirmed guest details\n\n## Payment Methods\n\n- **ACC_CREDIT_CARD** - Direct credit card payment. In sandbox mode, this can be used to simulate a booking without getting charged.\n- **TRANSACTION** - Use when using Payment SDK (provide `transactionId`)\n- **WALLET** - Wallet payment method\n- **CREDIT** - Use account credit balance\n- **CREDIT_CARD** - Credit card payment via secure endpoint. Accepts any credit or debit card, including virtual credit cards. Send card details via `https://pci-book.liteapi.travel` using the `billingInfo` object. Contact the team to enable this on your API key.\n\n## Testing\n\nWhen testing sandbox bookings, simply use the `ACC_CREDIT_CARD` payment method. This allows you to simulate a booking without getting charged.\n\n## Required Information\n\n- **Prebook ID** - From the prebook step\n- **Guest details** - First name, last name, and email\n- **Payment information** - Payment method and details\n\n## Quick Start\n\nProvide the `prebookId`, guest information (firstName, lastName, email), and payment details. Returns confirmed booking with booking ID and confirmation code.\n\n## Vouchers\n\nA voucher applied at prebook is checked again when you book, before anything is charged or booked. The booking is refused with HTTP 400, and nothing is charged, when since the prebook the voucher was deactivated or deleted (`40033`), its validity period no longer includes the booking time (`40034`), its discount was changed so that it no longer gives the amount applied at prebook, or its minimum spend was raised above the price (`40035`), its usage limit was reached by other bookings (`40036`), or its remaining budget no longer covers the amount applied at prebook (`40037`). The amount applied at prebook is never changed at book: prebook again to apply the voucher as it is now. With `TRANSACTION_ID`, an authorised and not yet captured card payment of the prebook's own `transactionId` is cancelled when the booking is refused for its voucher, so the guest's card hold is released (unless an earlier booking attempt of the prebook is still open). When the voucher pays the whole price, the voucher amount is charged to your account's card at book; if that charge does not go through (for example the card asks for 3-D Secure, or it is declined), the booking is refused with HTTP 400 `40039` before anything is booked and the charge is cancelled. The same `clientReference` can be used again.",
+        "callbacks": {
+          "booking.book": {
+            "https://your-registered-webhook-endpoint": {
+              "post": {
+                "summary": "booking.book webhook",
+                "description": "Sent to the endpoints subscribed to `booking.book` once a booking is confirmed. `request` and `response` are JSON strings: parse them after parsing the body.",
+                "requestBody": {
+                  "required": true,
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "event_id": {
+                            "type": "string",
+                            "description": "Identifier of the event, for deduplication."
+                          },
+                          "event_name": {
+                            "type": "string",
+                            "description": "Name of the event, `booking.book`."
+                          },
+                          "sandbox": {
+                            "type": "boolean",
+                            "description": "`true` when the booking was made with sandbox keys."
+                          },
+                          "request": {
+                            "type": "string",
+                            "description": "JSON string of the book request, without card data: `payment.number` and `payment.cvc` are removed and `payment.billingInfo` keeps only `holderName`. `prebookId` is the prebook the booking was made on: usually the id you sent, but when the prebook is replaced during booking it is an id you did not receive from the prebook call. To match the event to a booking, use `bookingId` or `clientReference` in `response`."
+                          },
+                          "response": {
+                            "type": "string",
+                            "description": "JSON string of the booking. Amounts are in `currency`. `price` is the full selling price, add-ons included, and a voucher does not reduce it. `voucherTotalAmount` is the voucher amount applied to the booking, exact to the currency's minor unit (the voucher's fixed amount or its maximum discount as configured; a percentage is rounded half-up to the cent) and never above `price` rounded to the currency's minor unit; absent without a voucher. `sellingPriceToUser` is the selling price after the voucher: `price` minus `voucherTotalAmount`, rounded to the cent, and never below 0. It equals `price` without a voucher and is 0 when the voucher covers the whole price. It is not a record of a card charge. `price`, `voucherTotalAmount` and `sellingPriceToUser` are the values of the `POST /rates/prebook` and `POST /rates/book` responses, of `GET /bookings/{bookingId}` and of the `booking.prebook` webhook. For example, a `price` of 260.36 with a `voucherTotalAmount` of 13.01 has a `sellingPriceToUser` of 247.35. The other fields are `voucherCode`, `bookingId`, `clientReference`, `supplierBookingId`, `supplierBookingName`, `supplier`, `supplierId`, `status`, `hotelConfirmationCode`, `checkin`, `checkout`, `hotel`, `bookedRooms`, `holder`, `createdAt`, `updatedAt`, `cancellationPolicies`, `specialRemarks`, `optionalFees`, `mandatoryFees`, `knowBeforeYouGo`, `commission`, `currency`, `remarks`, `suggestedSellingPriceSource`, `paymentScheduledAt` and `customTags`; fields without a value may be omitted. `rebookFrom` (the original booking id) is sent only on `booking.rebook.rfn`. `addons` and `addonsTotalAmount` are part of the payload model but are not filled, because add-ons are processed after the event is built; add-on amounts are included in `price`."
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "responses": {
+                  "200": {
+                    "description": "Return a 2xx status to acknowledge the event."
+                  }
+                }
+              }
+            }
+          }
+        },
         "requestBody": {
           "content": {
             "application/json": {
@@ -1628,8 +1685,8 @@
                   },
                   "customTags": {
                     "type": "object",
-                    "description": "Optional bag of up to 5 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` (uppercase letters, digits, `-`, `_`). Values are arbitrary strings up to 255 characters. These labels are returned on booking responses and can be used to filter the list endpoints via the `customTags=KEY:VALUE,KEY2:VALUE2` query parameter.",
-                    "maxProperties": 5,
+                    "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` (uppercase letters, digits, `-`, `_`). Values are arbitrary strings up to 255 characters. These labels are returned on booking responses and can be used to filter the list endpoints via the `customTags=KEY:VALUE,KEY2:VALUE2` query parameter.",
+                    "maxProperties": 12,
                     "additionalProperties": {
                       "type": "string",
                       "maxLength": 255
@@ -1667,7 +1724,7 @@
                           },
                           "transactionId": {
                             "type": "string",
-                            "description": "The unique identifier for the transaction from the prebook step and only used with the payment SDK and the TRANSACTION method"
+                            "description": "The unique identifier for the transaction from the prebook step and only used with the payment SDK and the TRANSACTION method. It must be the prebook's latest transaction: when `GET /prebooks/{prebookId}` returns a new `transactionId` (the previous one was cancelled), only the new one books; an older one is refused with HTTP 400 `40042`. Concurrent `GET /prebooks/{prebookId}` calls return the same new `transactionId`. A card hold placed on a refused transaction is not released by Book; it is released when the hold expires. A value that is not a payment transaction id (`tr_<prefix>_<id>`) is refused with `2014`."
                           }
                         }
                       },
@@ -2962,6 +3019,24 @@
                       }
                     }
                   },
+                  "voucher charge not completed": {
+                    "value": {
+                      "error": {
+                        "code": 40039,
+                        "description": "the voucher pays the whole price and its charge to the account card did not go through; nothing was booked and the charge was cancelled",
+                        "message": "the voucher charge to the account card did not go through"
+                      }
+                    }
+                  },
+                  "transaction is not the prebook's latest": {
+                    "value": {
+                      "error": {
+                        "code": 40042,
+                        "description": "transactionId is not the prebook's latest payment transaction; use the transactionId from the latest GET /prebooks/{prebookId} response",
+                        "message": "transaction is not the prebook's latest"
+                      }
+                    }
+                  },
                   "prebookId is not associated to the requested transactionId": {
                     "value": {
                       "error": {
@@ -3100,7 +3175,7 @@
             }
           },
           "409": {
-            "description": "Conflict. Another request is already booking this prebook; do not retry and do not refund, poll the booking by prebook id for its result.",
+            "description": "Conflict. Another request is already booking this prebook; do not retry and do not refund, poll the booking by prebook id for its result. Code 2001 (no availability found): the prebooked rate is no longer available and no other room could be booked in its place; search again. For accounts where it is enabled, a provider refusal within seconds of the request is followed by one more booking attempt in the same request, only on a room of the same or a higher category, before the answer; this answer is then given when that attempt found no room.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3131,7 +3206,7 @@
             }
           },
           "410": {
-            "description": "Gone. The provider did not confirm the booking because the room is no longer available or the rate expired.",
+            "description": "Gone. The provider did not confirm the booking because the room is no longer available or the rate expired. For accounts where it is enabled, a provider refusal within seconds of the request is followed by one more booking attempt in the same request; this answer is then given, once, when the provider refused that attempt too.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3210,6 +3285,53 @@
         "tags": ["Manage bookings"],
         "summary": "Complete a hard amendment (rebook)",
         "description": "## Overview\n\n**Step 2 of 2** in the **hard amendment** flow. Use a `prebookId` produced by `POST /bookings/{bookingId}/alternative-prebooks` to create the replacement booking. On success, the new booking is created **and the original booking is automatically cancelled** \u2014 you do **not** need to call the cancel endpoint.\n\n## When to Use\n\n- **After alternative-prebooks** \u2014 Once the guest has chosen one of the alternative prebooks returned by `POST /bookings/{bookingId}/alternative-prebooks`.\n- **Date or occupancy changes** \u2014 The guest needs different check-in/check-out dates or a different number of adults/children at the same hotel.\n- **Hard amendments only** \u2014 For simple guest-name updates use `PUT /bookings/{bookingId}/amend` instead.\n\n## How It Works\n\n1. The provided `prebookId` is validated against the booking referenced by `existingBookingId` (it must have been produced by an `alternative-prebooks` call for that booking).\n2. The new booking is created with the supplier using the alternative rate.\n3. The original booking is then automatically cancelled. If the cancellation fails after the new booking is confirmed, the error is logged but the new booking is still returned \u2014 contact support to reconcile.\n\n## Payment\n\n- **Pay-at-property bookings are not supported.** Bookings paid at the property (`PROPERTY_PAY`) cannot be rebooked through this endpoint.\n- No payment is collected on this endpoint. The `payment.method` value is ignored \u2014 the request body must still include a `payment` object to satisfy the schema, but the server forces the method to `NONE` internally. Any price delta between the original and new rate is settled out of band.\n\n## Refundable vs Non-refundable Originals\n\n- **Refundable original** \u2014 Returns `200 OK` with the new booking, and the original is cancelled immediately.\n- **Non-refundable original** \u2014 Returns `202 Accepted` with a booking amendment record. The request is queued for the Nuitee operations team to handle manually (the original booking may incur cancellation fees).\n\n## Required Information\n\n- **prebookId** \u2014 A prebook session returned by `POST /bookings/{bookingId}/alternative-prebooks`.\n- **existingBookingId** \u2014 The `bookingId` of the original confirmed booking being replaced. Must match the `bookingId` that produced the prebook.\n- **holder** and **guests** \u2014 Same structure as `POST /rates/book`. If `holder` fields are empty they are copied from the original booking.\n\n## Quick Start\n\n1. Call `POST /bookings/{bookingId}/alternative-prebooks` and pick one of the returned `prebookId` values.\n2. Call this endpoint with that `prebookId`, the original `bookingId` as `existingBookingId`, and guest information.\n3. On success, the new booking is confirmed and the original is cancelled \u2014 no further calls are needed.",
+        "callbacks": {
+          "booking.rebook.rfn": {
+            "https://your-registered-webhook-endpoint": {
+              "post": {
+                "summary": "booking.rebook.rfn webhook",
+                "description": "Sent to the endpoints subscribed to `booking.rebook.rfn` once the replacement booking of a refundable original is confirmed. A non-refundable original sends `booking.rebook.nrfn` instead, with a booking amendment record. The body has the same shape as the `booking.book` webhook on `POST /rates/book`; `request` and `response` are JSON strings: parse them after parsing the body.",
+                "requestBody": {
+                  "required": true,
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "event_id": {
+                            "type": "string",
+                            "description": "Identifier of the event, for deduplication."
+                          },
+                          "event_name": {
+                            "type": "string",
+                            "description": "Name of the event, `booking.rebook.rfn`."
+                          },
+                          "sandbox": {
+                            "type": "boolean",
+                            "description": "`true` when the booking was made with sandbox keys."
+                          },
+                          "request": {
+                            "type": "string",
+                            "description": "JSON string of the rebook request, without card data: `payment.number` and `payment.cvc` are removed and `payment.billingInfo` keeps only `holderName`."
+                          },
+                          "response": {
+                            "type": "string",
+                            "description": "JSON string of the new booking, with the same fields and amount semantics as the `response` of the `booking.book` webhook, including `price`, `voucherCode`, `voucherTotalAmount` and `sellingPriceToUser`. `rebookFrom` is the `bookingId` of the original booking. `addons` and `addonsTotalAmount` are part of the payload model but are not filled."
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "responses": {
+                  "200": {
+                    "description": "Return a 2xx status to acknowledge the event."
+                  }
+                }
+              }
+            }
+          }
+        },
         "requestBody": {
           "required": true,
           "content": {
@@ -3304,8 +3426,8 @@
                   },
                   "customTags": {
                     "type": "object",
-                    "description": "Optional bag of up to 5 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` and values are strings up to 255 characters. See `POST /rates/book` for the full description.",
-                    "maxProperties": 5,
+                    "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` and values are strings up to 255 characters. See `POST /rates/book` for the full description.",
+                    "maxProperties": 12,
                     "additionalProperties": {
                       "type": "string",
                       "maxLength": 255
@@ -3788,7 +3910,7 @@
           {
             "name": "customTags",
             "in": "query",
-            "description": "Filter by customTags. Comma-separated `KEY:VALUE` pairs (e.g. `SOURCE:GOOGLE,TIER:GOLD`); all pairs are joined with AND. Keys must match `^[A-Z0-9_-]+$`, up to 5 keys, value up to 255 characters. Value matching is case-insensitive.",
+            "description": "Filter by customTags. Comma-separated `KEY:VALUE` pairs (e.g. `SOURCE:GOOGLE,TIER:GOLD`); all pairs are joined with AND. Keys must match `^[A-Z0-9_-]+$`, up to 12 keys, value up to 255 characters. Value matching is case-insensitive.",
             "required": false,
             "schema": {
               "type": "string"
@@ -3962,12 +4084,12 @@
                                           "description": "an object containing the total cost of the rate",
                                           "properties": {
                                             "amount": {
-                                              "type": "integer",
-                                              "description": "The total cost amount due to book this room. This is what the end user will pay."
+                                              "type": "number",
+                                              "description": "The amount sold for this room, equal to `amount` on this room, before any voucher. It includes the taxes and fees charged at booking; taxes and fees payable at the property are not included, and neither are add-ons (see `addonsTotalAmount`). The other amounts of this `rate` are not on this basis: `taxesAndFees` and the penalties in `cancellationPolicies` are as the supplier quoted them at prebook, each in its own `currency`, which can differ from this one, and the taxes can cover the whole booking rather than this room. For the penalties on what was sold, use the booking-level `cancellationPolicies`."
                                             },
                                             "currency": {
                                               "type": "string",
-                                              "description": "The currency the total is in."
+                                              "description": "The currency of this total, the same as `currency` on this room."
                                             }
                                           }
                                         }
@@ -3975,7 +4097,7 @@
                                     },
                                     "cancellationPolicies": {
                                       "type": "object",
-                                      "description": "An object containing the cancellation rules and conditions for the booking.",
+                                      "description": "The cancellation rules of this rate as the supplier quoted them at prebook. Each penalty `amount` is in its own `currency` and is not on the basis of `retailRate.total`; the booking-level `cancellationPolicies` holds the penalties on the amount sold.",
                                       "properties": {
                                         "cancelPolicyInfos": {
                                           "type": "array",
@@ -4349,7 +4471,7 @@
                           },
                           "voucherTotalAmount": {
                             "type": "number",
-                            "description": "Total amount covered by a voucher."
+                            "description": "Voucher amount applied to the booking, in `currency`, exact to the currency's minor unit: a fixed-amount voucher's value, a percentage voucher's maximum discount when the percentage exceeds it, otherwise the percentage rounded half-up to the cent. Never above `price` rounded to the currency's minor unit; a voucher that covers the price (a 100% voucher, or one worth at least the price) is exactly that amount, so nothing is left to pay (for example 16758 on a JPY `price` of 16757.6). `sellingPriceToUser` is `price` minus this amount, rounded to the cent and never below 0."
                           },
                           "voucherTransationId": {
                             "type": "string",
@@ -4361,7 +4483,7 @@
                           },
                           "amountRefunded": {
                             "type": "number",
-                            "description": "Total amount refunded for this booking."
+                            "description": "Total amount refunded for this booking, in `currency`. For a booking paid by card it is what was refunded to the card; for a booking the voucher paid in full (no card payment) it is what was refunded on the voucher charge, so far."
                           },
                           "refundType": {
                             "type": "string",
@@ -4426,7 +4548,7 @@
                           },
                           "customTags": {
                             "type": "object",
-                            "description": "User-defined key/value labels persisted at booking time. Keys match `^[A-Z0-9_-]+$`, values are strings up to 255 characters, capped at 5 entries.",
+                            "description": "User-defined key/value labels persisted at booking time. Keys match `^[A-Z0-9_-]+$`, values are strings up to 255 characters, capped at 12 entries.",
                             "additionalProperties": {
                               "type": "string"
                             },
@@ -5218,7 +5340,7 @@
                         },
                         "voucherTotalAmount": {
                           "type": "number",
-                          "description": "Total amount covered by a voucher."
+                          "description": "Voucher amount applied to the booking, in `currency`, exact to the currency's minor unit: a fixed-amount voucher's value, a percentage voucher's maximum discount when the percentage exceeds it, otherwise the percentage rounded half-up to the cent. Never above `price` rounded to the currency's minor unit; a voucher that covers the price (a 100% voucher, or one worth at least the price) is exactly that amount, so nothing is left to pay (for example 16758 on a JPY `price` of 16757.6). `sellingPriceToUser` is `price` minus this amount, rounded to the cent and never below 0."
                         },
                         "addons": {
                           "type": "array",
@@ -5396,7 +5518,7 @@
                         },
                         "amountRefunded": {
                           "type": "number",
-                          "description": "Total amount refunded for this booking."
+                          "description": "Total amount refunded for this booking, in `currency`. For a booking paid by card it is what was refunded to the card; for a booking the voucher paid in full (no card payment) it is what was refunded on the voucher charge, so far."
                         },
                         "refundType": {
                           "type": "string",
@@ -5472,7 +5594,7 @@
                         },
                         "customTags": {
                           "type": "object",
-                          "description": "User-defined key/value labels persisted at booking time. Keys match `^[A-Z0-9_-]+$`, values are strings up to 255 characters, capped at 5 entries.",
+                          "description": "User-defined key/value labels persisted at booking time. Keys match `^[A-Z0-9_-]+$`, values are strings up to 255 characters, capped at 12 entries.",
                           "additionalProperties": {
                             "type": "string"
                           },
@@ -6116,6 +6238,45 @@
       "put": {
         "tags": ["Manage bookings"],
         "summary": "Cancel a booking",
+        "callbacks": {
+          "booking.refund": {
+            "https://your-registered-webhook-endpoint": {
+              "post": {
+                "summary": "booking.refund webhook",
+                "description": "Sent to the endpoints subscribed to `booking.refund` when our operations team refunds a booking with an amount or in full after it was booked or cancelled, and when operations cancels a credit-line booking paid through your own payment account. Other cancellations, through this endpoint or by our operations team, do not send it: a cancellation through this endpoint reports its refund in its response (`refund_amount`, `cancellation_fee`). `request` and `response` are JSON strings: parse them after parsing the body.",
+                "requestBody": {
+                  "required": true,
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "event_name": {
+                            "type": "string",
+                            "description": "Name of the event, `booking.refund`."
+                          },
+                          "request": {
+                            "type": "string",
+                            "description": "JSON string with the `bookingId`."
+                          },
+                          "response": {
+                            "type": "string",
+                            "description": "JSON string of the refund, amounts in `currency` (the booking's): `bookingId`; `refundType`, `full` when everything refundable went back, else `partial`; `totalAmountRefunded`, the card refunds of the booking so far, this refund included (0 for a booking the voucher paid in full, which has no card payment); `amountRefunded`, the card amount of this refund (0 for a booking the voucher paid in full); `voucherAmountRefunded`, the voucher charge refunded: for a booking paid by card and a voucher, the voucher amount (its voucher charge is refunded whole); for a booking the voucher paid in full, what was refunded on the voucher charge so far, this refund included, never more than the voucher amount less the add-ons (not refundable); `sandbox`; `currency`. `totalAmountRefunded` + `voucherAmountRefunded` is what went back, nothing counted twice. A sandbox booking's refund is simulated: for a booking the voucher paid in full it reports `totalAmountRefunded` = the refunded amount and `voucherAmountRefunded` = the whole voucher, where a live one reports 0 and the voucher refunded so far."
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "responses": {
+                  "200": {
+                    "description": "Return a 2xx status to acknowledge the event."
+                  }
+                }
+              }
+            }
+          }
+        },
         "description": "## Overview\n\nCancel an existing confirmed booking. Cancellation policies determine whether a full refund, partial refund, or charges apply.\n\n## When to Use\n\n- **Guest cancellation** - Allow guests to cancel their bookings\n- **Administrative cancellation** - Cancel bookings from admin panels\n- **Policy enforcement** - Apply cancellation policies automatically\n\n## What You Get\n\n- **Cancellation status** - Success or failure of cancellation\n- **Charges information** - Any fees or charges that apply\n- **Refund details** - Amount refunded (if applicable)\n- **Updated booking status** - Booking marked as cancelled\n\n## Cancellation Outcomes\n\n- **CANCELLED** - Fully refundable, no charges\n- **CANCELLED_WITH_CHARGES** - Non-refundable or past cancellation deadline, charges apply\n- **Cancellation policies** - Applied automatically based on booking terms\n\n## Important Notes\n\n- **Non-refundable bookings** - Will be cancelled but still charged (status: CANCELLED_WITH_CHARGES)\n- **Policy enforcement** - Cancellation policies are automatically applied\n- **Past deadline** - Cancellations after the policy deadline may incur charges\n\n## Quick Start\n\nProvide the `bookingId` in the URL path. Returns cancellation status and any applicable charges or refunds.",
         "parameters": [
           {
@@ -6466,6 +6627,43 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict. The booking was not cancelled and remains confirmed; nothing was refunded. Code `40906`: the booking is being updated on our side; send the same cancellation again in a few minutes. Code `40901`: the supplier rejected the cancellation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": { "type": "integer" },
+                        "message": { "type": "string" }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "Booking being updated": {
+                    "value": {
+                      "error": {
+                        "code": 40906,
+                        "message": "the booking is being updated and was not cancelled, retry the cancellation in a few minutes"
+                      }
+                    }
+                  },
+                  "Rejected by the supplier": {
+                    "value": {
+                      "error": {
+                        "code": 40901,
+                        "message": "cancellation rejected by the supplier, the booking remains confirmed"
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -6538,7 +6736,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["succeeded", "requires_capture"]
+              "enum": ["succeeded", "paid", "requires_capture", "payment_failed", "canceled", "refunded", "refunded_partially", "scheduled", "credit_card_scheduled", "credit_card_scheduled_charging", "credit_card_scheduled_failed", "credit_card_scheduled_exhausted"]
             },
             "example": "succeeded"
           },
@@ -6556,7 +6754,7 @@
           {
             "name": "customTags",
             "in": "query",
-            "description": "Filter by customTags. Comma-separated `KEY:VALUE` pairs (e.g. `SOURCE:GOOGLE,TIER:GOLD`); all pairs are joined with AND. Keys must match `^[A-Z0-9_-]+$`, up to 5 keys, value up to 255 characters. Value matching is case-insensitive.",
+            "description": "Filter by customTags. Comma-separated `KEY:VALUE` pairs (e.g. `SOURCE:GOOGLE,TIER:GOLD`); all pairs are joined with AND. Keys must match `^[A-Z0-9_-]+$`, up to 12 keys, value up to 255 characters. Value matching is case-insensitive.",
             "required": false,
             "schema": {
               "type": "string"
@@ -6955,237 +7153,329 @@
     },
     "/bookings/{bookingId}/amend": {
       "put": {
-        "tags": ["Manage bookings"],
-        "summary": "Amend guest name on a booking",
-        "description": "## Overview\n\nUpdate guest information (name and email) for an existing booking. Useful for correcting typos or updating guest details after booking.\n\n## When to Use\n\n- **Name corrections** - Fix typos in guest names\n- **Email updates** - Update guest email addresses\n- **Guest changes** - Change guest information after booking\n- **Support requests** - Update booking details per customer requests\n\n## What You Get\n\n- **Confirmation** - Success message when amendment is complete\n- **Updated booking** - Booking reflects the new guest information\n\n## Editable Fields\n\n- **First name** - Guest's first name\n- **Last name** - Guest's last name\n- **Email** - Guest's email address\n- **Remarks** - Optional additional notes\n\n## Limitations\n\n- **Holder only** - Only the booking holder's information can be updated\n- **Name and email** - Other guest details cannot be amended\n\n## Quick Start\n\nProvide the `bookingId` and updated guest information (firstName, lastName, email). Optionally include remarks. Returns confirmation of the update.",
-        "parameters": [
-          {
-            "name": "bookingId",
-            "in": "path",
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "description": "(Required) The unique identifier of the booking to amend.",
-            "example": "D_hitGeNh"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["holder"],
-                "properties": {
-                  "holder": {
-                    "type": "object",
-                    "required": ["firstName", "lastName", "email"],
-                    "properties": {
-                      "firstName": {
-                        "type": "string",
-                        "description": "The new first name of the booking holder."
-                      },
-                      "lastName": {
-                        "type": "string",
-                        "description": "The new last name of the booking holder."
-                      },
-                      "email": {
-                        "type": "string",
-                        "description": "The new email address of the booking holder."
-                      },
-                      "phone": {
-                        "type": "string",
-                        "description": "The new phone number of the booking holder."
-                      }
-                    }
-                  },
-                  "remarks": {
-                    "type": "string",
-                    "description": "Optional remarks for the amendment request."
-                  }
-                }
-              },
-              "examples": {
-                "Amend guest name": {
-                  "value": {
-                    "holder": {
-                      "firstName": "John",
-                      "lastName": "Doe",
-                      "email": "john@example.org",
-                      "phone": "+14155551234"
-                    },
-                    "remarks": "A quiet room please"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "apikeyAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Amendment request created successfully.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "integer",
-                      "description": "Amendment request ID."
-                    },
-                    "bookingId": {
-                      "type": "string",
-                      "description": "Booking ID being amended."
-                    },
-                    "userId": {
-                      "type": "integer",
-                      "description": "User ID who owns the booking."
-                    },
-                    "type": {
-                      "type": "string",
-                      "description": "Type of amendment (e.g., UPDATE)."
-                    },
-                    "subType": {
-                      "type": "string",
-                      "description": "Subtype of amendment (e.g., UPDATE_NAME_CHANGE)."
-                    },
-                    "status": {
-                      "type": "string",
-                      "description": "Status of the amendment request (e.g., PENDING)."
-                    },
-                    "prebookId": {
-                      "type": "string",
-                      "description": "Prebook ID if applicable."
-                    },
-                    "holderEmail": {
-                      "type": "string",
-                      "description": "Holder's email after amendment."
-                    },
-                    "holderFirstName": {
-                      "type": "string",
-                      "description": "Holder's first name after amendment."
-                    },
-                    "holderLastName": {
-                      "type": "string",
-                      "description": "Holder's last name after amendment."
-                    },
-                    "holderPhone": {
-                      "type": "string",
-                      "description": "Holder's phone after amendment."
-                    },
-                    "remarks": {
-                      "type": "string",
-                      "description": "Remarks for the amendment."
-                    },
-                    "guests": {
-                      "type": "array",
-                      "items": {},
-                      "description": "List of guests (if any)."
-                    },
-                    "createdBy": {
-                      "type": "integer",
-                      "description": "User ID who created the amendment request."
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "description": "Timestamp when the amendment was created."
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "description": "Timestamp when the amendment was last updated."
-                    }
-                  }
-                },
-                "examples": {
-                  "Amendment response": {
-                    "value": {
-                      "id": 566,
-                      "bookingId": "D_hitGeNh",
-                      "userId": 927,
-                      "type": "UPDATE",
-                      "subType": "UPDATE_NAME_CHANGE",
-                      "status": "PENDING",
-                      "prebookId": "",
-                      "holderEmail": "john@example.org",
-                      "holderFirstName": "John",
-                      "holderLastName": "Doe",
-                      "holderPhone": null,
-                      "remarks": "A quiet room please",
-                      "guests": [],
-                      "createdBy": 2051,
-                      "createdAt": "2025-06-18T16:36:14.033Z",
-                      "updatedAt": "2025-06-18T16:36:14.033Z"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request. Invalid input or missing required fields.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": { "type": "integer" },
-                        "message": { "type": "string" }
-                      }
-                    }
-                  }
-                },
-                "examples": {
-                  "Missing holder": {
-                    "value": {
-                      "error": {
-                        "code": 400,
-                        "message": "Missing holder object in request body."
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized. Invalid or missing API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "object",
-                      "properties": {
-                        "code": { "type": "integer" },
-                        "message": { "type": "string" }
-                      }
-                    }
-                  }
-                },
-                "examples": {
-                  "Unauthorized": {
-                    "value": {
-                      "error": {
-                        "code": 401,
-                        "message": "Unauthorized"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+               "tags": [
+                 "Manage bookings"
+               ],
+               "summary": "Amend holder or room guest name on a booking",
+               "description": "## Overview\n\nSoft amendment for a **confirmed** booking. Update the booking **holder** and/or the **primary guest on each room** (name, email, optional phone/remarks), or add remarks.\n\nThe Connect booking record updates **immediately**. The hotel/supplier is **not** updated automatically — operations are notified to follow up, the amendment is created with status `PENDING`, and a `booking.amendment` webhook is emitted.\n\n## When to Use\n\n- **Name corrections** — Fix typos in holder or room-guest names\n- **Room guest changes** — Change who is staying in a booked room\n- **Holder updates** — Update the payer/contact without changing room guests\n- **Remarks** — Add or change special-request notes\n\n## Request body\n\nSend `holder` and/or `guests` (and optionally `remarks`). Neither field alone is required by the API; include the ones you want to change.\n\n| Field | Effect |\n|---|---|\n| `holder` | Updates the booking holder (payer/contact). Does **not** change room guest names. |\n| `guests` | Updates the primary guest on each matching room. Match `occupancyNumber` to the room (1-indexed, same as at book). One entry per room you want to change. Omitted guest fields keep their existing values. |\n| `remarks` | Optional notes stored on the amendment (and on the booking when `holder` is also sent). |\n\n### Check-in names\n\nAt book time both `holder` and room `guests` are sent to the supplier. The name attached to each room is the **guest**. Most properties check guests in under that room guest name, but some hotel systems look up the **holder**. When the payer is not the traveller, put the traveller in **both** `holder` and `guests` at book time (and keep them aligned on amend if you need the property to see the change either way).\n\n## What You Get\n\n- **Updated booking** — Holder and/or room guests reflect the new values on `GET /bookings/{bookingId}` immediately\n- **Amendment record** — Returned with `status: PENDING` and subtype such as `UPDATE_NAME_CHANGE`\n- **Webhook** — `booking.amendment` is sent to your configured endpoints\n- **Operations follow-up** — Our ops team is notified so they can contact the hotel/supplier when a property-side update is needed\n\n## Status: `PENDING`\n\n`PENDING` means the Connect record was updated and ops follow-up may still be required. Soft name amendments do **not** receive an automated hotel confirm or refuse status. Date, occupancy, or room changes use the hard amendment flow (`POST /bookings/{bookingId}/alternative-prebooks` then `POST /rates/rebook`) instead.\n\n## Limitations\n\n- Booking must be `CONFIRMED`\n- Soft amend does **not** push the change to the hotel/supplier automatically\n- Does not change dates, occupancy, board, or room type (use hard amendment)\n- `guests` length cannot exceed the number of booked rooms; `occupancyNumber` is 1-indexed\n\n## Quick Start\n\nTo change only the room guest on a single-room booking, send `guests` with `occupancyNumber: 1`. To change only the holder, send `holder`. You can send both in one request.",
+               "parameters": [
+                 {
+                   "name": "bookingId",
+                   "in": "path",
+                   "schema": {
+                     "type": "string"
+                   },
+                   "required": true,
+                   "description": "(Required) The unique identifier of the booking to amend.",
+                   "example": "D_hitGeNh"
+                 }
+               ],
+               "requestBody": {
+                 "content": {
+                   "application/json": {
+                     "schema": {
+                       "type": "object",
+                       "description": "Send holder and/or guests. Include only the fields you want to change.",
+                       "properties": {
+                         "holder": {
+                           "type": "object",
+                           "description": "New booking holder (payer/contact). Updating holder alone does not change room guest names.",
+                           "required": [
+                             "firstName",
+                             "lastName",
+                             "email"
+                           ],
+                           "properties": {
+                             "firstName": {
+                               "type": "string",
+                               "description": "The new first name of the booking holder."
+                             },
+                             "lastName": {
+                               "type": "string",
+                               "description": "The new last name of the booking holder."
+                             },
+                             "email": {
+                               "type": "string",
+                               "description": "The new email address of the booking holder."
+                             },
+                             "phone": {
+                               "type": "string",
+                               "description": "The new phone number of the booking holder."
+                             }
+                           }
+                         },
+                         "guests": {
+                           "type": "array",
+                           "description": "Primary guest updates per room. Match occupancyNumber to the room (1-indexed, same as at book). One object per room you want to change.",
+                           "items": {
+                             "type": "object",
+                             "required": [
+                               "occupancyNumber"
+                             ],
+                             "properties": {
+                               "occupancyNumber": {
+                                 "type": "integer",
+                                 "description": "Room index starting at 1 (same occupancyNumber used at book). Not the number of people in the room.",
+                                 "example": 1
+                               },
+                               "firstName": {
+                                 "type": "string",
+                                 "description": "New first name of the primary guest for this room. Omitted → keep existing."
+                               },
+                               "lastName": {
+                                 "type": "string",
+                                 "description": "New last name of the primary guest for this room. Omitted → keep existing."
+                               },
+                               "email": {
+                                 "type": "string",
+                                 "description": "New email of the primary guest for this room. Omitted → keep existing."
+                               },
+                               "phone": {
+                                 "type": "string",
+                                 "description": "New phone of the primary guest for this room. Omitted → keep existing."
+                               },
+                               "remarks": {
+                                 "type": "string",
+                                 "description": "Special requests for this room guest. Omitted → keep existing."
+                               }
+                             }
+                           }
+                         },
+                         "remarks": {
+                           "type": "string",
+                           "description": "Optional remarks for the amendment request."
+                         }
+                       }
+                     },
+                     "examples": {
+                       "Amend room guest": {
+                         "summary": "Change the primary guest on room 1",
+                         "value": {
+                           "guests": [
+                             {
+                               "occupancyNumber": 1,
+                               "firstName": "Jane",
+                               "lastName": "Doe",
+                               "email": "jane@example.org"
+                             }
+                           ]
+                         }
+                       },
+                       "Amend holder": {
+                         "summary": "Change only the booking holder",
+                         "value": {
+                           "holder": {
+                             "firstName": "John",
+                             "lastName": "Doe",
+                             "email": "john@example.org",
+                             "phone": "+14155551234"
+                           },
+                           "remarks": "A quiet room please"
+                         }
+                       },
+                       "Amend holder and room guest": {
+                         "summary": "Keep holder and room guest aligned",
+                         "value": {
+                           "holder": {
+                             "firstName": "Jane",
+                             "lastName": "Doe",
+                             "email": "jane@example.org"
+                           },
+                           "guests": [
+                             {
+                               "occupancyNumber": 1,
+                               "firstName": "Jane",
+                               "lastName": "Doe",
+                               "email": "jane@example.org"
+                             }
+                           ]
+                         }
+                       }
+                     }
+                   }
+                 }
+               },
+               "security": [
+                 {
+                   "apikeyAuth": []
+                 }
+               ],
+               "responses": {
+                 "200": {
+                   "description": "Amendment request created successfully.",
+                   "content": {
+                     "application/json": {
+                       "schema": {
+                         "type": "object",
+                         "properties": {
+                           "id": {
+                             "type": "integer",
+                             "description": "Amendment request ID."
+                           },
+                           "bookingId": {
+                             "type": "string",
+                             "description": "Booking ID being amended."
+                           },
+                           "userId": {
+                             "type": "integer",
+                             "description": "User ID who owns the booking."
+                           },
+                           "type": {
+                             "type": "string",
+                             "description": "Type of amendment (e.g., UPDATE)."
+                           },
+                           "subType": {
+                             "type": "string",
+                             "description": "Subtype of amendment (e.g., UPDATE_NAME_CHANGE)."
+                           },
+                           "status": {
+                             "type": "string",
+                             "description": "Amendment status. Soft name amendments are created as PENDING (Connect record already updated; hotel/supplier follow-up may still be needed). Soft amends do not auto-transition to a hotel confirm/refuse status."
+                           },
+                           "prebookId": {
+                             "type": "string",
+                             "description": "Prebook ID if applicable."
+                           },
+                           "holderEmail": {
+                             "type": "string",
+                             "description": "Holder's email after amendment."
+                           },
+                           "holderFirstName": {
+                             "type": "string",
+                             "description": "Holder's first name after amendment."
+                           },
+                           "holderLastName": {
+                             "type": "string",
+                             "description": "Holder's last name after amendment."
+                           },
+                           "holderPhone": {
+                             "type": "string",
+                             "description": "Holder's phone after amendment."
+                           },
+                           "remarks": {
+                             "type": "string",
+                             "description": "Remarks for the amendment."
+                           },
+                           "guests": {
+                             "type": "array",
+                             "items": {},
+                             "description": "Room guests included on the amendment when a guests payload was sent."
+                           },
+                           "createdBy": {
+                             "type": "integer",
+                             "description": "User ID who created the amendment request."
+                           },
+                           "createdAt": {
+                             "type": "string",
+                             "description": "Timestamp when the amendment was created."
+                           },
+                           "updatedAt": {
+                             "type": "string",
+                             "description": "Timestamp when the amendment was last updated."
+                           }
+                         }
+                       },
+                       "examples": {
+                         "Amendment response": {
+                           "value": {
+                             "id": 566,
+                             "bookingId": "D_hitGeNh",
+                             "userId": 927,
+                             "type": "UPDATE",
+                             "subType": "UPDATE_NAME_CHANGE",
+                             "status": "PENDING",
+                             "prebookId": "",
+                             "holderEmail": null,
+                             "holderFirstName": null,
+                             "holderLastName": null,
+                             "holderPhone": null,
+                             "remarks": null,
+                             "guests": [
+                               {
+                                 "occupancyNumber": 1,
+                                 "firstName": "Jane",
+                                 "lastName": "Doe",
+                                 "email": "jane@example.org"
+                               }
+                             ],
+                             "createdBy": 2051,
+                             "createdAt": "2025-06-18T16:36:14.033Z",
+                             "updatedAt": "2025-06-18T16:36:14.033Z"
+                           }
+                         }
+                       }
+                     }
+                   }
+                 },
+                 "400": {
+                   "description": "Bad request. Invalid input or missing required fields.",
+                   "content": {
+                     "application/json": {
+                       "schema": {
+                         "type": "object",
+                         "properties": {
+                           "error": {
+                             "type": "object",
+                             "properties": {
+                               "code": {
+                                 "type": "integer"
+                               },
+                               "message": {
+                                 "type": "string"
+                               }
+                             }
+                           }
+                         }
+                       },
+                       "examples": {
+                         "Bad request": {
+                           "value": {
+                             "error": {
+                               "code": 4002,
+                               "message": "required request field is missing or wrong input",
+                               "description": "invalid number of guests, guests exceed the number of rooms"
+                             }
+                           }
+                         }
+                       }
+                     }
+                   }
+                 },
+                 "401": {
+                   "description": "Unauthorized. Invalid or missing API key.",
+                   "content": {
+                     "application/json": {
+                       "schema": {
+                         "type": "object",
+                         "properties": {
+                           "error": {
+                             "type": "object",
+                             "properties": {
+                               "code": {
+                                 "type": "integer"
+                               },
+                               "message": {
+                                 "type": "string"
+                               }
+                             }
+                           }
+                         }
+                       },
+                       "examples": {
+                         "Unauthorized": {
+                           "value": {
+                             "error": {
+                               "code": 401,
+                               "message": "Unauthorized"
+                             }
+                           }
+                         }
+                       }
+                     }
+                   }
+                 }
+               }
+             }
     },
     "/bookings/{bookingId}/alternative-prebooks": {
       "post": {
@@ -7592,7 +7882,7 @@
                           },
                           "sellingPriceToUser": {
                             "type": "number",
-                            "description": "Amount the end user pays for this alternative (`price` minus any voucher amount)."
+                            "description": "Amount the end user pays for this alternative, equal to `price`: a voucher applied to the original prebook is not carried over to the alternative."
                           }
                         }
                       }

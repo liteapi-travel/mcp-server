@@ -22,7 +22,7 @@
         ],
         "operationId": "getHotelTaxSchema",
         "summary": "Get the normalized tax schema of a hotel",
-        "description": "## Overview\n\nReturns the taxes and fees of a hotel as normalized static data. Each entry describes one tax or fee: whether it is settled with the booking or paid at the property, whether it is a percentage of the room rate or a fixed amount, how fixed amounts scale (per adult and/or per night), and its category.\n\n## When to Use\n\n- **Price transparency** - Show guests which taxes and fees apply at a property\n- **Amount-due-at-property estimates** - Charges with `payAtProperty` = true are collected at the hotel\n- **Tax auditing** - Compare a supplier's rate breakdown against the reference schema\n\n## Notes\n\n- Every listed tax or fee applies on top of the room rate\n- `included` and `payAtProperty` are always opposites: `included` = true means the charge is settled with the booking, `payAtProperty` = true means the guest pays it at the property\n- When `payAtProperty` is returned, fixed amounts are always paid at the property, and fees (`chargeType` = fee) that apply on the same basis are combined into one entry settled with the booking and one paid at the property; a combined entry's name lists the fees it covers\n- Percentage rates apply to the room rate (e.g. 13.5 means 13.5%)\n- Fixed amounts are expressed in USD unless `currency` says otherwise\n- `appliedPer`, `appliedOn`, `validFrom` and `validTo` are present when that detail is known for the charge; an entry without them is complete\n- Tax data is refreshed periodically; use `lastUpdated` to detect changes. Hotels without tax data return 404",
+        "description": "## Overview\n\nReturns the taxes and fees of a hotel as normalized static data. Each entry describes one tax or fee: whether it is settled with the booking or paid at the property, whether it is a percentage of the room rate or a fixed amount, how fixed amounts scale (per adult and/or per night), and its category.\n\n## When to Use\n\n- **Price transparency** - Show guests which taxes and fees apply at a property\n- **Amount-due-at-property estimates** - Charges with `payAtProperty` = true are collected at the hotel\n- **Tax auditing** - Compare a supplier's rate breakdown against the reference schema\n\n## Notes\n\n- Every listed tax or fee applies on top of the room rate\n- `included` and `payAtProperty` are always opposites: `included` = true means the charge is settled with the booking, `payAtProperty` = true means the guest pays it at the property\n- When `payAtProperty` is returned, fixed amounts are always paid at the property, and fees (`chargeType` = fee) that apply on the same basis are combined into one entry settled with the booking and one paid at the property; a combined entry's name lists the fees it covers\n- Percentage rates apply to the room rate (e.g. 13.5 means 13.5%)\n- Fixed amounts are expressed in USD unless `currency` says otherwise\n- `appliedPer`, `appliedOn`, `validFrom` and `validTo` are present when that detail is known for the charge; an entry without them is complete\n- `securityDeposit` is the refundable deposit the property may hold. It is not a tax or fee and is never part of `taxes`. It is present only when `payAtProperty` is returned and its amount, currency and basis are known. `basis` is always `per_stay` or `per_night`. `amountType` is always `flat`. `collectedBy` and `refundedWithinDays` are present when the property states them. No maximum per stay is returned. A missing `securityDeposit` means no deposit is known, not that the property takes none. Its amount is in the hotel's currency as stated by `currency`, not converted to USD\n- Tax data is refreshed periodically; use `lastUpdated` to detect changes. Hotels without tax data return 404",
         "security": [
           {
             "apikeyAuth": []
@@ -226,6 +226,62 @@
                               }
                             }
                           }
+                        },
+                        "securityDeposit": {
+                          "type": "object",
+                          "description": "Refundable security deposit the property may hold. Not a tax or fee. Omitted when the amount, currency or basis is unknown.",
+                          "required": [
+                            "amount",
+                            "amountType",
+                            "currency",
+                            "basis"
+                          ],
+                          "properties": {
+                            "amount": {
+                              "type": "number",
+                              "description": "Deposit amount, a flat amount in `currency` (never a percentage).",
+                              "example": 100
+                            },
+                            "amountType": {
+                              "type": "string",
+                              "enum": [
+                                "flat"
+                              ],
+                              "description": "Always `flat`: `amount` is a fixed amount in `currency`, never a percentage.",
+                              "example": "flat"
+                            },
+                            "currency": {
+                              "type": "string",
+                              "description": "ISO 4217 currency of `amount`, as the hotel states it (not converted to USD).",
+                              "example": "USD"
+                            },
+                            "basis": {
+                              "type": "string",
+                              "enum": [
+                                "per_stay",
+                                "per_night"
+                              ],
+                              "description": "Whether `amount` is charged once per stay or per night.",
+                              "example": "per_stay"
+                            },
+                            "collectedBy": {
+                              "type": "string",
+                              "enum": [
+                                "credit_card",
+                                "debit_card",
+                                "cash",
+                                "bank_transfer",
+                                "paypal"
+                              ],
+                              "description": "How the property collects the deposit, as the property states it. Omitted when not stated.",
+                              "example": "credit_card"
+                            },
+                            "refundedWithinDays": {
+                              "type": "integer",
+                              "description": "Days after check-out within which the deposit is refunded; 0 means at check-out. Omitted when not stated.",
+                              "example": 7
+                            }
+                          }
                         }
                       }
                     }
@@ -291,7 +347,15 @@
                             "chargeType": "tax",
                             "payAtProperty": false
                           }
-                        ]
+                        ],
+                        "securityDeposit": {
+                          "amount": 150,
+                          "amountType": "flat",
+                          "currency": "USD",
+                          "basis": "per_stay",
+                          "collectedBy": "credit_card",
+                          "refundedWithinDays": 7
+                        }
                       }
                     }
                   }
@@ -1203,7 +1267,7 @@
                           },
                           "country": {
                             "type": "string",
-                            "description": "The country where the hotel is located"
+                            "description": "ISO 3166-1 alpha-2 code of the country where the hotel is located, in lower case (example: `us`). A value the content source sent that is neither a country code nor a known country name is returned as the source sent it."
                           },
                           "city": {
                             "type": "string",
@@ -1459,7 +1523,7 @@
                           "name": "Hotel Jadran",
                           "hotelDescription": "Location : With a stay at Hotel Jadran in Sibenik (Sibenik Old Town), you'll be steps from Museum of Church Art and Church of St. Barbara.  This hotel is 10.6 mi (17 km) from Krka National Park and 0.1 mi (0.1 km) from Sibenik Aquarium.<br/>Amenities : Take in the views from a terrace and a garden and make use of amenities such as complimentary wireless Internet access. Additional amenities at this hotel include concierge services, wedding services, and a television in a common area.<br/>Attractions : Radius are displayed to the nearest 0.1 mile and kilometer. <br /> <p>Museum of Church Art - 0.1 km / 0.1 mi <br /> Church of St. Barbara - 0.1 km / 0.1 mi <br /> Bunari Museum - 0.1 km / 0.1 mi <br /> Sibenik Aquarium - 0.2 km / 0.1 mi <br /> Cathedral of St. James - 0.2 km / 0.1 mi <br /> Benedictine Monastery of St. Lucia - 0.2 km / 0.2 mi <br /> Church of St. Krsevan - 0.3 km / 0.2 mi <br /> Church of St. Ivan - 0.3 km / 0.2 mi <br /> Uspenie Bogomatere Church - 0.3 km / 0.2 mi <br /> Church and Monastery of St.Francis - 0.3 km / 0.2 mi <br /> Medieval Mediterranean Garden of the Monastery of St. Lawrence - 0.3 km / 0.2 mi <br /> Church of Saint Spirit - 0.3 km / 0.2 mi <br /> Church of Gospe van Grada - 0.5 km / 0.3 mi <br /> St Michael's Fortress - 0.7 km / 0.4 mi <br /> Subicevac Fortress - 1 km / 0.6 mi <br /> </p><p>The nearest airports are:<br />Split Airport (SPU) - 60.1 km / 37.4 mi<br /> Zadar (ZAD) - 77.1 km / 47.9 mi<br /> </p><p>The preferred airport for Hotel Jadran is Zadar (ZAD). </p><br/>business_amenities : Featured amenities include a business center, dry cleaning/laundry services, and a 24-hour front desk. Planning an event in Sibenik? This hotel has 699 square feet (65 square meters) of space consisting of conference space and a meeting room. Guests may use a ferry terminal shuttle for a surcharge, and self parking (subject to charges) is available onsite.<br/>Dining : Enjoy a meal at the restaurant or snacks in the coffee shop/cafe. The hotel also offers room service (during limited hours). Quench your thirst with your favorite drink at the bar/lounge.<br/>HeadLine : In Sibenik (Sibenik Old Town)<br/>Rooms : Make yourself at home in one of the 57 air-conditioned guestrooms. Satellite television is provided for your entertainment. Private bathrooms with bathtubs feature complimentary toiletries and hair dryers. Conveniences include phones and desks, and housekeeping is provided daily.",
                           "currency": "EUR",
-                          "country": "HR",
+                          "country": "hr",
                           "city": "Sibenik",
                           "latitude": 43.73464,
                           "longitude": 15.88974,
@@ -1497,7 +1561,7 @@
                           "name": "Apartmani Ani",
                           "hotelDescription": "Location : When you stay at Apartmani Ani in Sibenik, you'll be near the beach and within a 5-minute drive of Krapanj Franciscan Monastery.  This apartment is 12.8 mi (20.6 km) from Krka National Park and 6 mi (9.7 km) from Dalmatian Ethno Village.<br/>Amenities : Take in the views from a terrace and a garden and make use of amenities such as complimentary wireless Internet access. This apartment also features tour/ticket assistance and barbecue grills.<br/>Attractions : Radius are displayed to the nearest 0.1 mile and kilometer. <br /> <p>Krapanj Franciscan Monastery - 4.2 km / 2.6 mi <br /> Dalmatian Ethno Village - 9.7 km / 6 mi <br /> Church of St. Barbara - 11 km / 6.8 mi <br /> Museum of Church Art - 11 km / 6.8 mi <br /> Bunari Museum - 11.1 km / 6.9 mi <br /> Church of Gospe van Grada - 11.9 km / 7.4 mi <br /> Church and Monastery of St.Francis - 12.1 km / 7.5 mi <br /> Sibenik Aquarium - 12.4 km / 7.7 mi <br /> Subicevac Fortress - 12.4 km / 7.7 mi <br /> Cathedral of St. James - 12.5 km / 7.8 mi <br /> Benedictine Monastery of St. Lucia - 12.5 km / 7.8 mi <br /> Beach Rtic - 13 km / 8.1 mi <br /> St. John's Fortress - 14 km / 8.7 mi <br /> Sokolarski Raptor Centre - 14 km / 8.7 mi <br /> Medieval Mediterranean Garden of the Monastery of St. Lawrence - 14.3 km / 8.9 mi <br /> </p><p>The preferred airport for Apartmani Ani is Split Airport (SPU) - 50.2 km / 31.2 mi </p><br/>business_amenities : Free self parking is available onsite.<br/>HeadLine : Near the beach<br/>Rooms : Make yourself at home in one of the 7 air-conditioned rooms featuring kitchens with full-sized refrigerators/freezers and stovetops. Rooms have private balconies or patios. Complimentary wireless Internet access keeps you connected, and satellite programming is available for your entertainment. Conveniences include safes and coffee/tea makers.",
                           "currency": "EUR",
-                          "country": "HR",
+                          "country": "hr",
                           "city": "Sibenik",
                           "latitude": 43.660413,
                           "longitude": 15.947561,
@@ -1530,7 +1594,7 @@
                           "name": "Villa Rosa",
                           "hotelDescription": "Location : Located in Sibenik, Villa Rosa is a 1-minute drive from Krapanj Franciscan Monastery and 6 minutes from Dalmatian Ethno Village.  This beach hotel is 10.7 mi (17.2 km) from Krka National Park and 4.6 mi (7.3 km) from Uspenie Bogomatere Church.<br/>Amenities : Take advantage of recreation opportunities such as a fitness center or take in the view from a terrace and a garden. This hotel also features complimentary wireless Internet access, tour/ticket assistance, and barbecue grills.<br/>Attractions : Radius are displayed to the nearest 0.1 mile and kilometer. <br /> <p>Krapanj Franciscan Monastery - 1.4 km / 0.9 mi <br /> Dalmatian Ethno Village - 5.4 km / 3.3 mi <br /> Uspenie Bogomatere Church - 7.3 km / 4.6 mi <br /> Church of Gospe van Grada - 7.6 km / 4.7 mi <br /> Church of St. Barbara - 7.6 km / 4.7 mi <br /> Museum of Church Art - 7.7 km / 4.8 mi <br /> Bunari Museum - 7.7 km / 4.8 mi <br /> Church of Saint Spirit - 7.8 km / 4.9 mi <br /> Church of St. Ivan - 7.9 km / 4.9 mi <br /> Sibenik Aquarium - 8.1 km / 5 mi <br /> Cathedral of St. James - 8.2 km / 5.1 mi <br /> Subicevac Fortress - 8.4 km / 5.2 mi <br /> St. John's Fortress - 8.7 km / 5.4 mi <br /> Church and Monastery of St.Francis - 8.7 km / 5.4 mi <br /> Benedictine Monastery of St. Lucia - 9.2 km / 5.7 mi <br /> </p><p>The nearest major airport is Split Airport (SPU) - 52.4 km / 32.6 mi</p><br/>business_amenities : Featured amenities include dry cleaning/laundry services and laundry facilities. Free self parking is available onsite.<br/>Dining : Enjoy a meal at the restaurant, or stay in and take advantage of the hotel's room service. Buffet breakfasts are available daily from 7:30 AM to 9:00 AM for a fee.<br/>HeadLine : Near Krapanj Franciscan Monastery<br/>Rooms : Make yourself at home in one of the 8 guestrooms, featuring kitchenettes with refrigerators and microwaves. Rooms have private balconies. Complimentary wireless Internet access is available to keep you connected. Conveniences include desks and coffee/tea makers, and housekeeping is provided daily.",
                           "currency": "EUR",
-                          "country": "HR",
+                          "country": "hr",
                           "city": "Sibenik",
                           "latitude": 43.678974,
                           "longitude": 15.917649,
@@ -1783,8 +1847,8 @@
                           },
                           "country": {
                             "type": "string",
-                            "description": "Country code where the hotel is located",
-                            "example": "US"
+                            "description": "ISO 3166-1 alpha-2 code of the country where the hotel is located, in lower case. A value the content source sent that is neither a country code nor a known country name is returned as the source sent it.",
+                            "example": "us"
                           },
                           "tags": {
                             "type": "array",
@@ -1837,7 +1901,7 @@
                       "main_photo": "https://example.com/hotel-photo.jpg",
                       "address": "123 Main Street",
                       "city": "Bristol",
-                      "country": "US",
+                      "country": "us",
                       "tags": [
                         "boutique hotel",
                         "coastal retreat",
@@ -2734,7 +2798,7 @@
                           },
                           "country": {
                             "type": "string",
-                            "description": "Country code where the hotel is located",
+                            "description": "ISO 3166-1 alpha-2 code of the country where the hotel is located, in lower case. A value the content source sent that is neither a country code nor a known country name is returned as the source sent it.",
                             "example": "es"
                           },
                           "rating": {
@@ -3720,7 +3784,7 @@
                         },
                         "country": {
                           "type": "string",
-                          "description": "Country where the hotel is located."
+                          "description": "ISO 3166-1 alpha-2 code of the country where the hotel is located, in lower case (example: `us`). A value the content source sent that is neither a country code nor a known country name is returned as the source sent it."
                         },
                         "city": {
                           "type": "string",
@@ -6381,7 +6445,7 @@
         ],
         "operationId": "getHotelRegistration",
         "summary": "Get the registration details of a hotel",
-        "description": "## Overview\n\nRetrieve the business registration details of a hotel: the legal entity (trader) operating the property, its registration number, the trade register it is listed in, and its published contact details.\n\n## When to Use\n\n- **Legal disclosure** - Show guests who they are contracting with, as required by consumer-protection rules such as the EU Digital Services Act\n- **Compliance checks** - Verify the legal entity and registration number behind a property\n- **Supplier vetting** - Confirm a hotel is operated by a registered business before listing it\n\n## What You Get\n\n- **Registration number** - The business registration or tax number published by the hotel\n- **Trade register** - The register the business is listed in\n- **Trader** - Legal name, verification flag, email, telephone, and address of the operating entity\n\n## Quick Start\n\nProvide the `hotelId` as a path parameter. Returns the registration details for that hotel, or 404 when none are known.",
+        "description": "## Overview\n\nRetrieve the business registration details of a hotel: the legal entity (trader) operating the property, its registration number, the trade register it is listed in, and its published contact details.\n\n## When to Use\n\n- **Legal disclosure** - Show guests who they are contracting with, as required by consumer-protection rules such as the EU Digital Services Act\n- **Compliance checks** - Verify the legal entity and registration number behind a property\n- **Supplier vetting** - Confirm a hotel is operated by a registered business before listing it\n\n## What You Get\n\n- **Registration number** - The business registration or tax number published by the hotel\n- **Trade register** - The register the business is listed in\n- **Licence numbers** - The local licence or permit numbers of the property, when known\n- **Trader** - Legal name, verification flag, email, telephone, and address of the operating entity\n\n## Quick Start\n\nProvide the `hotelId` as a path parameter. Returns the registration details for that hotel, or 404 when none are known.",
         "security": [
           {
             "apikeyAuth": []
@@ -6438,6 +6502,17 @@
                           "type": "string",
                           "description": "Trade register the business is listed in",
                           "example": "Spirit of the Smokies Condo Lodge, LLC"
+                        },
+                        "licenceNumbers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Local licence or permit numbers of the property, such as the Italian CIN or the Catalan tourism register number. Omitted when none are known.",
+                          "example": [
+                            "058091-ALB-00173",
+                            "IT058091A1OT8NUROM"
+                          ]
                         },
                         "trader": {
                           "type": "object",

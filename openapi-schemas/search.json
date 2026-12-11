@@ -159,7 +159,7 @@
                     },
                     "initialPrice": {
                       "type": "array",
-                      "description": "This object represents the hotel’s standard listed price for the room. It is always equal to or higher than the total price. If higher, it indicates a hotel discount is applied.",
+                      "description": "This object represents the hotel\u2019s standard listed price for the room. It is always equal to or higher than the total price. If higher, it indicates a hotel discount is applied.",
                       "items": {
                         "type": "object",
                         "properties": {
@@ -395,7 +395,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Payment methods available for this offer. Carries the supplier payment types of the offer's rates, plus `CREDIT_CARD_SCHEDULED` when the offer can be booked now and the guest card charged 24 hours before check-in instead of up front. `CREDIT_CARD_SCHEDULED` appears on any refundable or non-refundable offer (including partially refundable ones) with a check-in within 20 months, and only when the feature is enabled on your API key; pass it as `payment.method` on book with card details sent via the secure payment endpoint (https://pci-book.liteapi.travel). Advisory only — prebook re-checks eligibility and is authoritative.",
+            "description": "Payment methods available for this offer. Carries the supplier payment types of the offer's rates, plus `CREDIT_CARD_SCHEDULED` when the offer can be booked now and the guest card charged 24 hours before check-in instead of up front. `CREDIT_CARD_SCHEDULED` appears on any refundable or non-refundable offer (including partially refundable ones) with a check-in within 20 months, and only when the feature is enabled on your API key; pass it as `payment.method` on book with card details sent via the secure payment endpoint (https://pci-book.liteapi.travel). Advisory only \u2014 prebook re-checks eligibility and is authoritative.",
             "example": [
               "NUITEE_PAY",
               "CREDIT_CARD_SCHEDULED"
@@ -575,12 +575,12 @@
                   },
                   "timeout": {
                     "type": "integer",
-                    "description": "The maximum time in seconds before the request times out. This is when the live request for rates will cut off responses; it will take a few more ms to return the value.",
+                    "description": "The maximum time in seconds before the request times out. This is when the live request for rates will cut off responses; it will take a few more ms to return the value. Values above 30 are treated as 30; no error is returned.",
                     "example": 6
                   },
                   "maxRatesPerHotel": {
                     "type": "integer",
-                    "description": "The number of room rates (offers) to return per hotel, sorted by price (cheapest first). When a hotel has more rates than this, the cheapest are kept, by the price returned in this response. On an account with multiple feeds, a request for several `feeds` applies the number to each feed, so a hotel can return up to that many rates per feed. Set to 1 to just get the cheapest rate for each hotel, this is helpful for listing pages: with 1, more rates are fetched per hotel and the cheapest one left after room mapping and the other rate filters (such as `boardType` or `refundableRatesOnly`) is returned. A value above 1 also limits the rates fetched per hotel, before room mapping and those filters, so a small value above 1 can consider fewer rates than 1 does. Increase it if you are missing rate types. When a request covers 50 or more hotels, a value above 5 is currently reduced to 5, or to the number of occupancies if that is higher. On such requests, a value above 5 behaves like 5.",
+                    "description": "The number of room rates (offers) to return per hotel, sorted by price (cheapest first). When omitted, defaults to 100. When a hotel has more rates than this, the cheapest are kept, by the price returned in this response. Set to 1 to just get the cheapest rate for each hotel, this is helpful for listing pages: with 1, more rates are fetched per hotel and the cheapest one left after room mapping and the other rate filters (such as `boardType` or `refundableRatesOnly`) is returned. A value above 1 also limits the rates fetched per hotel, before room mapping and those filters, so a small value above 1 can consider fewer rates than 1 does. Increase it if you are missing rate types. When a request covers 50 or more hotels, an explicit value above 5 is currently reduced to 5, or to the number of occupancies if that is higher. On such requests, an explicit value above 5 behaves like 5.",
                     "example": 1
                   },
                   "boardType": {
@@ -719,7 +719,7 @@
                   },
                   "aiSearch": {
                     "type": "string",
-                    "description": "AI-powered hotel search based on a natural language query. Uses semantic search to find hotels matching the query intent. You can scope results by passing cityName and/or countryCode (hard filters), or latitude + longitude + radius in meters (hard area filter). Location can also be included in the aiSearch string (e.g. '5 star hotels in Paris'). Cannot be combined with hotelIds, placeId, iataCode, or zip — the request returns 400. For exact brand matching without semantic search, drop aiSearch and use cityName + countryCode + hotelName. This is a valid main query.",
+                    "description": "AI-powered hotel search based on a natural language query. Uses semantic search to find hotels matching the query intent. You can scope results by passing cityName and/or countryCode (hard filters), or latitude + longitude + radius in meters (hard area filter). Location can also be included in the aiSearch string (e.g. '5 star hotels in Paris'). Cannot be combined with hotelIds, placeId, iataCode, or zip \u2014 the request returns 400. For exact brand matching without semantic search, drop aiSearch and use cityName + countryCode + hotelName. This is a valid main query.",
                     "example": "Romantic getaway with Italian vibes in London near the London Eye"
                   },
                   "minReviewsCount": {
@@ -1851,7 +1851,7 @@
                   "maxRatesPerHotel": {
                     "type": "integer",
                     "minimum": 1,
-                    "description": "Optional override for how many rates each LOS×occupancy cell requests before RFN/NRFN trim. Default 10.",
+                    "description": "Optional override for how many rates each LOS\u00d7occupancy cell requests before RFN/NRFN trim. Default 10.",
                     "example": 10
                   },
                   "refundableDeadlineDaysBeforeCheckin": {
@@ -1922,7 +1922,7 @@
               "application/x-ndjson": {
                 "schema": {
                   "type": "object",
-                  "description": "One NDJSON line: rates for a single hotel across all LOS × occupancy cells.",
+                  "description": "One NDJSON line: rates for a single hotel across all LOS \u00d7 occupancy cells.",
                   "required": [
                     "hotelId",
                     "checkin",
@@ -1948,7 +1948,7 @@
                     },
                     "stays": {
                       "type": "array",
-                      "description": "Every LOS × occupancy exactly once.",
+                      "description": "Every LOS \u00d7 occupancy exactly once.",
                       "items": {
                         "type": "object",
                         "description": "One priced cell for a specific length of stay and occupancy option.",
@@ -2837,7 +2837,7 @@
                     }
                   },
                   "Stay cell error (supplier_timeout)": {
-                    "summary": "HTTP 200 NDJSON line where one LOS×occupancy cell failed",
+                    "summary": "HTTP 200 NDJSON line where one LOS\u00d7occupancy cell failed",
                     "value": {
                       "hotelId": "lp1897",
                       "checkin": "2026-11-20",
@@ -2915,7 +2915,7 @@
                   "type": "integer",
                   "example": 56
                 },
-                "description": "How many requests this call counted against the API key rate limit (losCount × occupancyCount × feedCount)."
+                "description": "How many requests this call counted against the API key rate limit (losCount \u00d7 occupancyCount \u00d7 feedCount)."
               }
             }
           },
@@ -3027,7 +3027,7 @@
             }
           },
           "429": {
-            "description": "Rate limit exceeded. Cost of this call is `losCount × occupancyCount × feedCount` (also returned as `X-RateLimit-Cost` on success).",
+            "description": "Rate limit exceeded. Cost of this call is `losCount \u00d7 occupancyCount \u00d7 feedCount` (also returned as `X-RateLimit-Cost` on success).",
             "content": {
               "application/json": {
                 "schema": {
