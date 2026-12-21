@@ -4839,7 +4839,7 @@
           "Flight Search"
         ],
         "summary": "Search for flights (legs-based itinerary)",
-        "description": "## Overview\n\nSearch for available flights with real-time pricing from multiple providers. The itinerary **must** be sent as a non-empty `legs` array. Each leg follows the provider **SearchLeg** shape: required `origin`, `destination`, and `date` (YYYY-MM-DD); optional `direction` (`OUTBOUND` or `INBOUND`); optional per-leg `filters` that override global `filters` for that leg only.\n\n**Not supported:** top-level `origin`, `destination`, `departureDate`, or `returnDate` \u2014 use `legs` only.\n\n## When to Use\n\n- **Listings** \u2014 live prices for search results UI\n- **One-way, round-trip, or multi-city** \u2014 one leg per segment, in order\n- **Filtering** \u2014 cabin class, stops, price, refundability, times (globally or per leg)\n- **Streaming** \u2014 incremental provider results over SSE\n\n## What You Get\n\n- Offers from multiple providers\n- Itineraries with segments, layovers, and durations\n- Price breakdown (fares, taxes, fees) and baggage hints\n\n## Key Features\n\n- Multi-provider aggregation in one request\n- **SSE:** send header `Accept: text/event-stream` on `POST /flights/rates`, or `POST /flights/rates/stream` with the same JSON body\n- Global `filters`, `sort`\n\n## Quick Start\n\n**Required:** `legs` (at least one object with `origin`, `destination`, `date`), `adults` (\u2265 1), `currency`\n\n**Date availability:** if any leg date is in the past (allowing for departure-airport time zones) or more than 11 months from today, the search returns HTTP 200 with `data[0].journeys: []`, without querying the provider. SSE returns an empty `rates-complete` event. Malformed dates and other invalid fields still return HTTP 400.\n\n**Provider availability:** provider HTTP 5xx responses, request/read timeouts and upstream connection resets return HTTP 200 with `data[0].journeys: []`. SSE ends with an empty `rates-complete` event, including when earlier chunks were already sent; this final event replaces the partial results. Failures remain logged internally. Provider input/authentication errors and unrelated internal errors retain their error responses.\n\n**Round-trip:** two legs (e.g. outbound then return with `direction` `OUTBOUND` / `INBOUND`). **One-way:** one leg.",
+        "description": "## Overview\n\nSearch for available flights with real-time pricing from multiple providers. The itinerary **must** be sent as a non-empty `legs` array. Each leg follows the provider **SearchLeg** shape: required `origin`, `destination`, and `date` (YYYY-MM-DD); optional `direction` (`OUTBOUND` or `INBOUND`); optional per-leg `filters` that override global `filters` for that leg only.\n\n**Not supported:** top-level `origin`, `destination`, `departureDate`, or `returnDate` \u2014 use `legs` only.\n\n## When to Use\n\n- **Listings** \u2014 live prices for search results UI\n- **One-way, round-trip, or multi-city** \u2014 one leg per segment, in order\n- **Filtering** \u2014 cabin class, stops, price, refundability, times (globally or per leg)\n- **Streaming** \u2014 incremental provider results over SSE\n\n## What You Get\n\n- Offers from multiple providers\n- Itineraries with segments, layovers, and durations\n- Price breakdown (fares, taxes, fees) and baggage hints\n\n## Key Features\n\n- Multi-provider aggregation in one request\n- **SSE:** send header `Accept: text/event-stream` on `POST /flights/rates`, or `POST /flights/rates/stream` with the same JSON body\n- Global `filters`, `sort`\n\n## Quick Start\n\n**Required:** `legs` (at least one object with `origin`, `destination`, `date`), `adults` (\u2265 1), `currency`\n\n**Date availability:** if any leg date is in the past (allowing for departure-airport time zones) or more than 11 months from today, the search returns HTTP 200 with `data[0].journeys: []`, without querying the provider. SSE returns an empty `rates-complete` event. Malformed dates and other invalid fields still return HTTP 400.\n\n**Provider availability:** provider HTTP 5xx responses, request/read timeouts and upstream connection resets return HTTP 200 with `data[0].journeys: []`. SSE ends with an empty `rates-complete` event, including when earlier chunks were already sent; this final event replaces the partial results. Failures remain logged internally. Provider input/authentication errors and unrelated internal errors retain their error responses.\n\n**Frequent flyer programs:** optionally send `passengers` with one entry per passenger (adults, then children, then infants; `null` for a passenger without a program) so that fares can reflect the passenger's status. Invalid `passengers` returns HTTP 400 with the field in `error.key`. Send the same programs and names in the same order on prebook.\n\n**Round-trip:** two legs (e.g. outbound then return with `direction` `OUTBOUND` / `INBOUND`). **One-way:** one leg.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -5078,6 +5078,63 @@
                     "description": "Age of each infant (under 2, per IATA). Length must equal infants count. Optional \u2014 omit if ages are not relevant.",
                     "example": [
                       1
+                    ]
+                  },
+                  "passengers": {
+                    "type": "array",
+                    "description": "Optional. Frequent flyer programs of the passengers, sent to the airlines at search so that fares can reflect each passenger's status. When sent, the array must have one entry per passenger in the order adults, children, infants, with `null` for a passenger without a program. An entry with `loyaltyPrograms` must also carry the passenger's `firstName` and `lastName`. The prebook passenger object can be sent as is: its other fields are ignored. Some suppliers take the programs for at most 4 passengers; with more, they are still searched, without the numbers. Send the same programs and names, in the same passenger order, on prebook (`passengers[].loyaltyPrograms`). Not used by `POST /flights/rates/matrix`. Searches without `passengers` are unchanged.",
+                    "items": {
+                      "type": "object",
+                      "nullable": true,
+                      "description": "A passenger with frequent flyer programs, or `null` for a passenger without one.",
+                      "properties": {
+                        "firstName": {
+                          "type": "string",
+                          "description": "Passenger first name, as it will be sent on prebook. Required with `loyaltyPrograms`.",
+                          "example": "Jordan"
+                        },
+                        "lastName": {
+                          "type": "string",
+                          "description": "Passenger last name, as it will be sent on prebook. Required with `loyaltyPrograms`.",
+                          "example": "Smith"
+                        },
+                        "loyaltyPrograms": {
+                          "type": "array",
+                          "description": "Frequent flyer / loyalty programs of this passenger. An entry without programs is treated as `null`.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "airlineCode",
+                              "programNumber"
+                            ],
+                            "properties": {
+                              "airlineCode": {
+                                "type": "string",
+                                "description": "IATA airline code of the loyalty program (e.g. AA, BA, LH)",
+                                "example": "UA"
+                              },
+                              "programNumber": {
+                                "type": "string",
+                                "description": "Frequent flyer number / membership ID",
+                                "example": "12345678"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "example": [
+                      {
+                        "firstName": "Jordan",
+                        "lastName": "Smith",
+                        "loyaltyPrograms": [
+                          {
+                            "airlineCode": "UA",
+                            "programNumber": "12345678"
+                          }
+                        ]
+                      },
+                      null
                     ]
                   },
                   "cabinClass": {
@@ -13116,7 +13173,7 @@
                         },
                         "loyaltyPrograms": {
                           "type": "array",
-                          "description": "Frequent flyer / loyalty programs for this passenger. Forwarded to the airline only when the selected offer has `loyaltyProgramsSupported: true`; otherwise ignored without failing the booking. The airline or fare can still decline to credit the number, and the booking response does not confirm that it was applied.",
+                          "description": "Frequent flyer / loyalty programs for this passenger. Forwarded to the airline only when the selected offer has `loyaltyProgramsSupported: true`; otherwise ignored without failing the booking. The airline or fare can still decline to credit the number, and the booking response does not confirm that it was applied. When the search sent `passengers` with frequent flyer programs, send the same programs and names here, in the same passenger order (adults, children, infants).",
                           "items": {
                             "type": "object",
                             "required": [
