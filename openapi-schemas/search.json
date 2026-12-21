@@ -510,7 +510,6 @@
                 "required": [
                   "occupancies",
                   "currency",
-                  "guestNationality",
                   "checkin",
                   "checkout"
                 ],
@@ -560,7 +559,7 @@
                   },
                   "guestNationality": {
                     "type": "string",
-                    "description": "The guest's nationality in ISO 2-letter country code format.",
+                    "description": "The guest's nationality in ISO 2-letter country code format. Optional; when omitted or empty, defaults to US.",
                     "example": "US"
                   },
                   "checkin": {
@@ -1710,7 +1709,7 @@
           "Hotel rates"
         ],
         "summary": "Batch rates by check-in date",
-        "description": "## Overview\n\nEnterprise-only endpoint that prices every length of stay (LOS) \u00d7 occupancy combination for a single check-in across up to 200 hotels. LOS is the number of nights between check-in and check-out. Returns an NDJSON stream (one hotel object per line) so you can process results as they arrive.\n\n## When to Use\n\n- **Build a LOS matrix** for a check-in date across many hotels without calling `/hotels/rates` repeatedly\n- **Compare occupancy options** (e.g. 2 adults vs 2 adults + child) for the same stay window\n\n## What You Get\n\n- **One NDJSON line per hotel** with every LOS \u00d7 occupancy cell exactly once\n- **Trimmed rates** \u2014 cheapest RFN (free-cancel until checkin\u2212N days, default N=5) and cheapest NRFN per `mappedRoomId` \u00d7 feed\n- **Prebookable `offerId` values** \u2014 same booking flow as `/hotels/rates`\n- **Per-cell status** \u2014 `ok`, `no_availability`, or `error` with a machine-readable code\n\n## Key Features\n\n- **Inclusive LOS range** via `lengthsOfStay.min` / `lengthsOfStay.max` (max 28 nights)\n- **Up to 8 occupancy options** priced independently (not multi-room in one booking)\n- **Multi-feed support** with the same `feed` / `feeds` rules as `/hotels/rates`\n- **Configurable trim depth** via `maxRatesPerHotel` (default 10 rates requested per cell before RFN/NRFN trim)\n- **Refundable deadline control** via `refundableDeadlineDaysBeforeCheckin` (default 5; set 0 to disable)\n\n## Quick Start\n\n**Required fields**: `hotelIds`, `checkin`, `lengthsOfStay`, `occupancies`, `currency`, `guestNationality`\n\n**Tip**: Start with a small LOS range (e.g. min=1, max=2) and one occupancy while integrating. Enable `roomMapping` when you need `mappedRoomId` for room content.\n\n**Rate limit**: Each call costs `losCount \u00d7 occupancyCount \u00d7 feedCount` against your API key quota. Check the `X-RateLimit-Cost` response header.\n",
+        "description": "## Overview\n\nEnterprise-only endpoint that prices every length of stay (LOS) \u00d7 occupancy combination for a single check-in across up to 200 hotels. LOS is the number of nights between check-in and check-out. Returns an NDJSON stream (one hotel object per line) so you can process results as they arrive.\n\n## When to Use\n\n- **Build a LOS matrix** for a check-in date across many hotels without calling `/hotels/rates` repeatedly\n- **Compare occupancy options** (e.g. 2 adults vs 2 adults + child) for the same stay window\n\n## What You Get\n\n- **One NDJSON line per hotel** with every LOS \u00d7 occupancy cell exactly once\n- **Trimmed rates** \u2014 cheapest RFN (free-cancel until checkin\u2212N days, default N=5) and cheapest NRFN per `mappedRoomId` \u00d7 feed\n- **Prebookable `offerId` values** \u2014 same booking flow as `/hotels/rates`\n- **Per-cell status** \u2014 `ok`, `no_availability`, or `error` with a machine-readable code\n\n## Key Features\n\n- **Inclusive LOS range** via `lengthsOfStay.min` / `lengthsOfStay.max` (max 28 nights)\n- **Up to 8 occupancy options** priced independently (not multi-room in one booking)\n- **Multi-feed support** with the same `feed` / `feeds` rules as `/hotels/rates`\n- **Configurable trim depth** via `maxRatesPerHotel` (default 10 rates requested per cell before RFN/NRFN trim)\n- **Refundable deadline control** via `refundableDeadlineDaysBeforeCheckin` (default 5; set 0 to disable)\n\n## Quick Start\n\n**Required fields**: `hotelIds`, `checkin`, `lengthsOfStay`, `occupancies`, `currency`. `guestNationality` is optional (defaults to `US`)\n\n**Tip**: Start with a small LOS range (e.g. min=1, max=2) and one occupancy while integrating. Enable `roomMapping` when you need `mappedRoomId` for room content.\n\n**Rate limit**: Each call costs `losCount \u00d7 occupancyCount \u00d7 feedCount` against your API key quota. Check the `X-RateLimit-Cost` response header.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -1722,8 +1721,7 @@
                   "checkin",
                   "lengthsOfStay",
                   "occupancies",
-                  "currency",
-                  "guestNationality"
+                  "currency"
                 ],
                 "properties": {
                   "hotelIds": {
@@ -1819,7 +1817,7 @@
                   },
                   "guestNationality": {
                     "type": "string",
-                    "description": "The guest's nationality in ISO 2-letter country code format.",
+                    "description": "The guest's nationality in ISO 2-letter country code format. Optional; when omitted or empty, defaults to US.",
                     "example": "US"
                   },
                   "roomMapping": {
@@ -3160,7 +3158,7 @@
                   },
                   "guestNationality": {
                     "type": "string",
-                    "description": "Guest nationality (ISO 2-code)",
+                    "description": "The guest's nationality in ISO 2-letter country code format. Optional; when omitted or empty, defaults to US.",
                     "example": "US"
                   },
                   "timeout": {
@@ -3174,7 +3172,6 @@
                   "checkin",
                   "checkout",
                   "currency",
-                  "guestNationality",
                   "occupancies"
                 ]
               }
