@@ -1296,15 +1296,14 @@
       },
       "FlightBookedService": {
         "type": "object",
-        "description": "Ancillary service (seat, baggage, etc.) that has been attached to a booking and confirmed by the provider. Returned under booking.bookedServices after /services or /bookings.",
+        "description": "Ancillary service (seat, baggage, etc.) on a booking. Returned under booking.bookedServices. Includes purchased services and fare-included bags (status 'included', no serviceId).",
         "required": [
-          "serviceId",
           "pricing"
         ],
         "properties": {
           "serviceId": {
             "type": "string",
-            "description": "Encoded service identifier (carries provider serviceId, post-margin price, currency, category)"
+            "description": "Encoded service identifier (carries provider serviceId, post-margin price, currency, category). Omitted for fare-included bags."
           },
           "name": {
             "type": "string",
@@ -1341,7 +1340,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Provider status of this service: 'pending', 'requested', 'confirmed', 'failed', 'dropped', 'replaced' or 'cancelled'"
+            "description": "Provider status of this service: 'pending', 'requested', 'confirmed', 'failed', 'dropped', 'replaced' or 'cancelled', or 'included' for a fare-included bag"
           },
           "pricing": {
             "$ref": "#/components/schemas/FlightItemPricing",
@@ -1793,7 +1792,7 @@
           },
           "customTags": {
             "type": "object",
-            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` (uppercase letters, digits, `-`, `_`). Values are arbitrary strings up to 255 characters. These labels are returned on booking responses and can be used to filter booking list endpoints via the `customTags=KEY:VALUE,KEY2:VALUE2` query parameter.",
+            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` (uppercase letters, digits, `-`, `_`). Values are arbitrary strings up to 255 bytes when encoded as UTF-8. These labels are returned on booking responses and can be used to filter booking list endpoints via the `customTags=KEY:VALUE,KEY2:VALUE2` query parameter.",
             "maxProperties": 12,
             "additionalProperties": {
               "type": "string",
@@ -2549,7 +2548,7 @@
             "items": {
               "$ref": "#/components/schemas/FlightBookedService"
             },
-            "description": "Ancillary services (seats, baggage) on this booking as reported by the provider, with the post-margin price charged and per-passenger / per-segment metadata. Includes services attached on the prebook and services sold after ticketing. Omitted when the booking has no services."
+            "description": "Ancillary services (seats, baggage) on this booking as reported by the provider, with the post-margin price charged and per-passenger / per-segment metadata. Includes services attached on the prebook and services sold after ticketing. On GET /flights/bookings/{bookingId}, fare-included bags are also listed (status 'included', price 0, no serviceId) even when the provider omits them, as are purchased services the provider does not report yet. Omitted when the booking has no services."
           },
           "ticketData": {
             "type": "object",
@@ -2812,7 +2811,7 @@
           },
           "customTags": {
             "type": "object",
-            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` (uppercase letters, digits, `-`, `_`). Values are arbitrary strings up to 255 characters.",
+            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$` (uppercase letters, digits, `-`, `_`). Values are arbitrary strings up to 255 bytes when encoded as UTF-8.",
             "maxProperties": 12,
             "additionalProperties": {
               "type": "string",
@@ -12962,7 +12961,7 @@
                     "properties": {
                       "descriptorSuffix": {
                         "type": "string",
-                        "description": "Suffix appended to the Stripe payment descriptor (visible on customer's bank statement)",
+                        "description": "Optional suffix appended to the Stripe payment descriptor (visible on the customer's bank statement). When omitted, defaults to the account agency name (transliterated to Latin letters, max 22 characters), then the prebook id. Attaching services and book-time card charges reuse the suffix stored at prebook.",
                         "example": "FLIGHT"
                       },
                       "paymentMethodConfiguration": {

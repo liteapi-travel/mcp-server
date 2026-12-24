@@ -12,6 +12,7 @@ export interface OpenAPISpec {
   components?: {
     securitySchemes?: Record<string, any>;
     schemas?: Record<string, OpenAPISchema>;
+    parameters?: Record<string, OpenAPIParameterEntry>;
   };
   security?: Array<Record<string, any>>;
 }
@@ -21,7 +22,7 @@ export interface OpenAPIOperation {
   summary?: string;
   description?: string;
   operationId?: string;
-  parameters?: OpenAPIParameter[];
+  parameters?: OpenAPIParameterEntry[];
   requestBody?: {
     content?: {
       'application/json'?: {
@@ -39,6 +40,8 @@ export interface OpenAPIParameter {
   schema?: OpenAPISchema;
   description?: string;
 }
+
+type OpenAPIParameterEntry = OpenAPIParameter | { $ref: string };
 
 export interface OpenAPISchema {
   type?: string;
@@ -166,6 +169,21 @@ export function sanitizeOperationId(operationId: string): string {
   return sanitized;
 }
 
+function resolveParameter(entry: OpenAPIParameterEntry, spec: OpenAPISpec): OpenAPIParameter | undefined {
+  const prefix = '#/components/parameters/';
+  const seen = new Set<string>();
+  let parameter: OpenAPIParameterEntry | undefined = entry;
+
+  while (parameter && '$ref' in parameter) {
+    const ref: string = parameter.$ref;
+    if (!ref.startsWith(prefix) || seen.has(ref)) return undefined;
+    seen.add(ref);
+    parameter = spec.components?.parameters?.[ref.slice(prefix.length)];
+  }
+
+  return parameter;
+}
+
 export function parseEndpoints(spec: OpenAPISpec): ParsedEndpoint[] {
   const endpoints: ParsedEndpoint[] = [];
   const baseUrl = spec.servers?.[0]?.url || 'https://api.liteapi.travel/v3.0';
@@ -187,10 +205,16 @@ export function parseEndpoints(spec: OpenAPISpec): ParsedEndpoint[] {
         ? resolveRefs(rawRequestBodySchema, spec)
         : undefined;
 
-      const parameters = (operation.parameters || []).map((p) => ({
-        ...p,
-        schema: p.schema ? resolveRefs(p.schema, spec) : p.schema,
-      }));
+      const parameters: OpenAPIParameter[] = [];
+      for (const entry of operation.parameters ?? []) {
+        const parameter = resolveParameter(entry, spec);
+        if (parameter) {
+          parameters.push({
+            ...parameter,
+            schema: parameter.schema ? resolveRefs(parameter.schema, spec) : undefined,
+          });
+        }
+      }
 
       endpoints.push({
         method: method.toUpperCase(),

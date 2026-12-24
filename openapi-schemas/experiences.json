@@ -643,7 +643,7 @@
           },
           "customTags": {
             "type": "object",
-            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$`; values are strings up to 255 characters.",
+            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$`; values are strings up to 255 bytes when encoded as UTF-8.",
             "maxProperties": 12,
             "additionalProperties": {
               "type": "string"
@@ -1043,8 +1043,8 @@
           },
           "dateTime": {
             "type": "string",
-            "format": "date-time",
-            "description": "Chosen slot start time from booking-options (`slots[].dateTime`).",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?$",
+            "description": "Copy `slots[].dateTime` from booking-options unchanged. Use local time as YYYY-MM-DDTHH:mm:ss or YYYY-MM-DDTHH:mm (zero seconds), without a timezone or fractional seconds.",
             "example": "2026-07-18T07:00:00"
           },
           "price": {
@@ -1216,10 +1216,37 @@
           },
           "payment": {
             "type": "object",
-            "description": "Optional Stripe metadata (e.g. statement descriptor suffix).",
+            "description": "Optional Stripe payment options. When descriptorSuffix is omitted, defaults to the account agency name (transliterated to Latin letters, max 22 characters), then the prebook id. Paying later for this prebook reuses the suffix stored at prebook.",
             "properties": {
               "descriptorSuffix": {
-                "type": "string"
+                "type": "string",
+                "description": "Optional suffix appended to the Stripe payment descriptor (visible on the customer's bank statement).",
+                "example": "TOUR"
+              }
+            }
+          },
+          "booker": {
+            "type": "object",
+            "description": "Optional booker/payer details for Payment SDK holds. Provide a valid payer email when available. Omit when unknown (a placeholder email is used).",
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email",
+                "maxLength": 512,
+                "description": "Booker/payer email. Leading and trailing whitespace is trimmed.",
+                "example": "jane@example.com"
+              },
+              "firstName": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "Booker first name. Together with lastName must be at most 256 characters.",
+                "example": "Jane"
+              },
+              "lastName": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "Booker last name. Together with firstName must be at most 256 characters.",
+                "example": "Doe"
               }
             }
           }
@@ -1251,8 +1278,7 @@
           },
           "dateTime": {
             "type": "string",
-            "format": "date-time",
-            "description": "Chosen slot start time from the prebook selection.",
+            "description": "Local slot start time from the prebook selection, without a timezone.",
             "example": "2026-07-18T07:00:00"
           },
           "language": {
@@ -1540,7 +1566,7 @@
           },
           "customTags": {
             "type": "object",
-            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$`; values are strings up to 255 characters.",
+            "description": "Optional bag of up to 12 user-defined key/value labels persisted with the booking. Keys must match `^[A-Z0-9_-]+$`; values are strings up to 255 bytes when encoded as UTF-8.",
             "maxProperties": 12,
             "additionalProperties": {
               "type": "string"
@@ -1800,7 +1826,7 @@
         "properties": {
           "dateTime": {
             "type": "string",
-            "format": "date-time",
+            "description": "Local slot start time. Pass this value unchanged in the prebook selection.",
             "example": "2026-07-18T07:00:00"
           },
           "vacancies": {
@@ -2891,7 +2917,7 @@
         }
       },
       "PrebookBadRequest": {
-        "description": "Invalid selection/input, selection rejected, or a price change requiring explicit client handling. Codes 72001, 72002 or 72004.",
+        "description": "Invalid selection/input, invalid optional booker, selection rejected, or a price change requiring explicit client handling. Codes 72001, 72002, 72004 or 72012.",
         "content": {
           "application/json": {
             "schema": {
@@ -2909,6 +2935,17 @@
                     "message": "invalid experience selection",
                     "description": "field 'Amount' is required",
                     "key": "bodyRequest.selection.price.amount"
+                  }
+                }
+              },
+              "invalidBooker": {
+                "summary": "Invalid optional booker email or name. Code 72012.",
+                "value": {
+                  "error": {
+                    "code": 72012,
+                    "message": "invalid booker email or name",
+                    "description": "'Email' must be a valid email address",
+                    "key": "bodyRequest.booker"
                   }
                 }
               }
@@ -4097,7 +4134,7 @@
       "post": {
         "operationId": "prebookExperienceTour",
         "summary": "1. Create an experience checkout session (PREBOOK)",
-        "description": "## Overview\n\nCreate a temporary hold on the selected tour slot and a Stripe PaymentIntent for checkout. If your account has an enabled credit line with payment bypass, you can instead pass `usePaymentSdk: false` to skip Stripe entirely and hold the slot for a credit-line booking.\n\n## When to Use\n\n- **Checkout start** — After the user picks option, slot, and participants from booking-options\n- **Payment setup** — Obtain `transactionId` and `secretKey` for Stripe SDK confirmation\n- **Hold window** — Reserve inventory for ~10 minutes before book\n\n## What You Get\n\n- **Checkout context** — `tourId`, `optionId`, `dateTime`, `language`, `participants`, and pricing echoed back\n- **Reservation references** — `cartId`, `experienceBookingId`, `providerBookingId`, `status`, `reservationExpiresAt`\n- **Stripe fields** — `transactionId`, `secretKey`, and `paymentTypes` including `TRANSACTION_ID` when `usePaymentSdk` is true\n- **Credit line (alongside Stripe)** — `creditLine.remainingCredit` and `CREDIT` in `paymentTypes` when `usePaymentSdk` is true, the account has an enabled credit line with payment bypass, and the remaining credit covers this prebook. The Stripe intent is still created; book with either method\n- **Credit line (no Stripe)** — Pass `usePaymentSdk: false` instead to skip Stripe entirely. This requires an enabled credit line with payment bypass on the account, otherwise the request is rejected with 400. Stripe fields are omitted and `paymentTypes` returns `[\"CREDIT\"]` only\n\n## Quick Start\n\nPOST the same `selection` used for display pricing from booking-options with `usePaymentSdk: true`. Confirm payment with Stripe, then call `POST /experiences/bookings` with `payment.method: TRANSACTION_ID`. If the response includes `CREDIT` in `paymentTypes`, you may instead call book with `payment.method: CREDIT` and skip Stripe confirmation.\n\nIf your account has an enabled credit line and you'd rather skip Stripe from the start, POST with `usePaymentSdk: false` and call book with `payment.method: CREDIT`.\n\n## Error codes\n\nProduct-operation codes are listed below. Authentication, access and rate-limit errors can use common codes such as 401, 40301 or 4290. HTTP status and error code are separate; do not parse message text.\n\n| Code | Meaning |\n| --- | --- |\n| 72001 | selection price mismatch |\n| 72002 | invalid experience selection |\n| 72003 | prebook resource not found |\n| 72004 | experience selection rejected |\n| 72005 | experience prebook conflicts with the current state |\n| 72006 | prebook request failed |\n| 72007 | prebook request timed out |\n| 72008 | prebook request is unauthorized |\n| 72009 | prebook request is forbidden |\n| 72010 | prebook is temporarily unavailable |\n| 72011 | booking currency is not accepted for this selection |\n| 72099 | failed to create prebook |\n\nFor 72001, requested/expected are customer SELL totals; do not apply markup or FX again. Inspect the code on HTTP 400, 409 and 422. A generic no-money error must not open price-change consent.",
+        "description": "## Overview\n\nCreate a temporary hold on the selected tour slot and a Stripe PaymentIntent for checkout. If your account has an enabled credit line with payment bypass, you can instead pass `usePaymentSdk: false` to skip Stripe entirely and hold the slot for a credit-line booking.\n\n## When to Use\n\n- **Checkout start** — After the user picks option, slot, and participants from booking-options\n- **Payment setup** — Obtain `transactionId` and `secretKey` for Stripe SDK confirmation\n- **Hold window** — Reserve inventory for ~10 minutes before book\n\n## What You Get\n\n- **Checkout context** — `tourId`, `optionId`, `dateTime`, `language`, `participants`, and pricing echoed back\n- **Reservation references** — `cartId`, `experienceBookingId`, `providerBookingId`, `status`, `reservationExpiresAt`\n- **Stripe fields** — `transactionId`, `secretKey`, and `paymentTypes` including `TRANSACTION_ID` when `usePaymentSdk` is true\n- **Credit line (alongside Stripe)** — `creditLine.remainingCredit` and `CREDIT` in `paymentTypes` when `usePaymentSdk` is true, the account has an enabled credit line with payment bypass, and the remaining credit covers this prebook. The Stripe intent is still created; book with either method\n- **Credit line (no Stripe)** — Pass `usePaymentSdk: false` instead to skip Stripe entirely. This requires an enabled credit line with payment bypass on the account, otherwise the request is rejected with 400. Stripe fields are omitted and `paymentTypes` returns `[\"CREDIT\"]` only\n\n## Quick Start\n\nPOST the same `selection` used for display pricing from booking-options with `usePaymentSdk: true`. Confirm payment with Stripe, then call `POST /experiences/bookings` with `payment.method: TRANSACTION_ID`. If the response includes `CREDIT` in `paymentTypes`, you may instead call book with `payment.method: CREDIT` and skip Stripe confirmation.\n\nIf your account has an enabled credit line and you'd rather skip Stripe from the start, POST with `usePaymentSdk: false` and call book with `payment.method: CREDIT`.\n\n## Error codes\n\nProduct-operation codes are listed below. Authentication, access and rate-limit errors can use common codes such as 401, 40301 or 4290. HTTP status and error code are separate; do not parse message text.\n\n| Code | Meaning |\n| --- | --- |\n| 72001 | selection price mismatch |\n| 72002 | invalid experience selection |\n| 72003 | prebook resource not found |\n| 72004 | experience selection rejected |\n| 72005 | experience prebook conflicts with the current state |\n| 72006 | prebook request failed |\n| 72007 | prebook request timed out |\n| 72008 | prebook request is unauthorized |\n| 72009 | prebook request is forbidden |\n| 72010 | prebook is temporarily unavailable |\n| 72011 | booking currency is not accepted for this selection |\n| 72012 | invalid booker email or name |\n| 72099 | failed to create prebook |\n\nFor 72001, requested/expected are customer SELL totals; do not apply markup or FX again. Inspect the code on HTTP 400, 409 and 422. A generic no-money error must not open price-change consent.",
         "tags": [
           "Bookings"
         ],
@@ -4142,7 +4179,7 @@
                   "value": {
                     "selection": {
                       "optionId": 1416025,
-                      "dateTime": "2026-07-18T07:00:00Z",
+                      "dateTime": "2026-07-18T07:00:00",
                       "participants": [
                         {
                           "ticketCategory": "adult",
